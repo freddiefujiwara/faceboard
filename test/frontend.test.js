@@ -18,6 +18,7 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
     moveTo:(...a)=>calls.push(['move',...a]),
     lineTo:(...a)=>calls.push(['line',...a]),
     stroke:()=>calls.push(['stroke']),
+    save:()=>{},restore:()=>{},clip:()=>{},rect:(...a)=>calls.push(['clip',...a]),
     measureText:s=>({width:s.length*10}),
     fillText:(...a)=>calls.push(['text',...a]),
     drawImage:(...a)=>calls.push(['image',...a.slice(1)])
@@ -45,25 +46,30 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   const face={expression:'normal',state:'idle'};
   const base={id:'a',layout:'face',face,caption:'',board:null,buttons:[]};
   sse.emit('screen',{screen:base,revision:'idle',pressed:null});
+  assert.equal(els.screen.dataset.hasButtons,'false');
   assert.equal(els.content.hidden,true);
   const object=(type,fields={})=>({type,x:1,y:2,w:25,h:10,...fields});
-  const drawing={orientation:'portrait',objects:[object('rect',{color:'#112233'}),object('line'),object('text',{text:'abcd\nef'}),object('text'),object('image',{src:'data:image/png;base64,AAAA'}),object('image',{src:'data:image/png;base64,BBBB'}),object('future')]};
+  const drawing={orientation:'portrait',objects:[object('rect',{color:'#112233'}),object('line'),object('text',{text:'abcd\nef'}),object('text'),object('text',{x:670,y:1199,text:'abcd'}),object('text',{x:675,text:'skip'}),object('text',{y:1200,text:'skip'}),object('image',{src:'data:image/png;base64,AAAA'}),object('image',{src:'data:image/png;base64,BBBB'}),object('future')]};
   const screen={...base,layout:'content',board:drawing,caption:'Choose',buttons:[{id:'yes',label:'はい'}]};
   const snapshot={screen,revision:'r1',pressed:null};
   sse.emit('screen',snapshot);
-  assert.equal(els.content.hidden,false);assert.equal(els.buttons.children[0].textContent,'はい');
+  assert.equal(els.content.hidden,false);assert.equal(els.screen.dataset.hasButtons,'true');
+  assert.equal(els.buttons.children[0].textContent,'はい');
   pendingImages[0].onload();pendingImages[1].onerror();await flush();
   assert.equal(els.board.width,675);assert.equal(els.board.height,1200);
   assert(calls.some(x=>x[0]==='line'));assert(calls.some(x=>x[0]==='image'));
   assert.deepEqual(calls.filter(x=>x[0]==='text').map(x=>x[1]),['ab','cd','ef','']);
+  assert(calls.some(x=>x[0]==='clip'&&x[1]===670&&x[2]===1199&&x[3]===5&&x[4]===1));
   sse.emit('status',{revision:'stale',face:{expression:'sad',state:'thinking'},caption:'ignore'});
   assert.equal(els.caption.textContent,'Choose');
   sse.emit('status',{revision:'r1',face:{expression:'happy',state:'speaking'},caption:'Speaking'});
   assert.equal(els.face.dataset.state,'speaking');assert.equal(els.caption.textContent,'Speaking');
   const oldButton=els.buttons.children[0];
   sse.onerror();assert.equal(oldButton.disabled,true);oldButton.handlers.click();
+  assert.equal(els.connection.dataset.disconnected,'true');assert.match(els.connection.textContent,/接続が切れました/);
   sse.emit('screen',{...snapshot,revision:'r2',screen:{...screen,board:{orientation:'landscape',objects:[]}}});await flush();
   assert.equal(els.board.width,1200);assert.equal(els.connection.textContent,'');
+  assert.equal(els.connection.dataset.disconnected,undefined);
   oldButton.handlers.click(); // old revision cannot submit
   let resolveRequest, called=0;
   request=(url,options)=>{called++;assert.equal(url,'/press');assert.equal(JSON.parse(options.body).revision,'r2');return new Promise(r=>resolveRequest=r);};
