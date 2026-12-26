@@ -1,0 +1,13 @@
+{
+  "faceboard":1,
+  "id":"example-confirm",
+  "layout":"content",
+  "face":{"expression":"happy","state":"speaking"},
+  "caption":"この予定でよろしいですか？",
+  "board":{"schema":1,"demo":true,"orientation":"landscape","objects":[
+    {"id":"card","type":"rect","x":60,"y":60,"w":1080,"h":555,"color":"#E8F1FB"},
+    {"id":"title","type":"text","x":110,"y":115,"w":980,"h":70,"text":"お出かけの予定"},
+    {"id":"detail","type":"text","x":110,"y":270,"w":980,"h":54,"text":"10:00 出発\n11:00 到着"}
+  ]},
+  "buttons":[{"id":"yes","label":"はい"},{"id":"no","label":"いいえ"}]
+}

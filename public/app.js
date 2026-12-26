@@ -1,0 +1,75 @@
+const screenEl=document.querySelector('#screen');
+const faceEl=document.querySelector('#face');
+const stateEl=document.querySelector('#face-state');
+const captionEl=document.querySelector('#caption');
+const contentEl=document.querySelector('#content');
+const buttonsEl=document.querySelector('#buttons');
+const canvas=document.querySelector('#board');
+const connection=document.querySelector('#connection');
+const ctx=canvas.getContext('2d');
+let current, paintGeneration=0, online=false, inFlight=false;
+function disableButtons() {
+  for(const b of buttonsEl.querySelectorAll('button')) b.disabled=!online||inFlight||Boolean(current?.pressed);
+}
+function renderStatus(face,caption) {
+  faceEl.dataset.state=face.state;faceEl.dataset.expression=face.expression;
+  stateEl.textContent=face.state;captionEl.textContent=caption;
+}
+function wrapText(text,maxWidth){
+  const lines=[];
+  for(const paragraph of text.split('\n')){
+    let line='';
+    for(const char of paragraph){
+      if(line && ctx.measureText(line+char).width>maxWidth){lines.push(line);line=char;}
+      else line+=char;
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+async function draw(board){
+  const generation=++paintGeneration;
+  if(!board)return;
+  const images=await Promise.all(board.objects.map(o=>o.type==='image'?new Promise(resolve=>{
+    const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=o.src;
+  }):null));
+  if(generation!==paintGeneration)return;
+  [canvas.width,canvas.height]=board.orientation==='portrait'?[675,1200]:[1200,675];
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);
+  board.objects.forEach((o,i)=>{
+    ctx.fillStyle=ctx.strokeStyle=o.color??'#214267';
+    if(o.type==='rect')ctx.fillRect(o.x,o.y,o.w,o.h);
+    else if(o.type==='line'){ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(o.x+o.w,o.y+o.h);ctx.stroke();}
+    else if(o.type==='text'){ctx.font=o.h+'px system-ui, sans-serif';ctx.textBaseline='top';wrapText(o.text??'',o.w).forEach((line,index)=>ctx.fillText(line,o.x,o.y+index*o.h*1.25,o.w));}
+    else if(o.type==='image'&&images[i])ctx.drawImage(images[i],o.x,o.y,o.w,o.h);
+  });
+}
+function apply(snapshot){
+  current=snapshot;inFlight=false;
+  const s=snapshot.screen;
+  screenEl.dataset.layout=s.layout;
+  contentEl.hidden=s.layout==='face';
+  renderStatus(s.face,s.caption);
+  draw(s.board);
+  buttonsEl.replaceChildren();
+  for(const item of s.buttons){
+    const b=document.createElement('button');b.textContent=item.label;b.type='button';b.dataset.buttonId=item.id;
+    b.addEventListener('click',()=>press(item.id,s.id,snapshot.revision));buttonsEl.append(b);
+  }
+  disableButtons();
+}
+async function press(buttonId,screenId,revision){
+  if(!online||inFlight||current?.pressed||current?.revision!==revision)return;
+  inFlight=true;disableButtons();
+  try{
+    const response=await fetch('/press',{method:'POST',headers:{'Content-Type':'application/json','X-Faceboard':'1'},body:JSON.stringify({buttonId,screenId,revision})});
+    if(!response.ok)throw Error('回答できませんでした');
+    if(current?.revision===revision)current.pressed={screenId,buttonId};
+  }catch{connection.textContent='回答を確認できません。再接続をお待ちください。';}
+  finally{inFlight=false;disableButtons();}
+}
+const events=new EventSource('/events');
+events.addEventListener('screen',event=>{online=true;connection.textContent='';apply(JSON.parse(event.data));});
+events.addEventListener('status',event=>{const value=JSON.parse(event.data);if(current?.revision===value.revision){renderStatus(value.face,value.caption);}});
+events.addEventListener('pressed',event=>{const value=JSON.parse(event.data);if(current?.revision===value.revision){current.pressed=value.pressed;disableButtons();}});
+events.onerror=()=>{online=false;connection.textContent='再接続中…';disableButtons();};

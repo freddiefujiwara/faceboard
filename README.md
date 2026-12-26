@@ -1,1 +1,59 @@
 # faceboard
+
+A local display surface for an assistant. No runtime dependencies, external
+server, cloud storage or authentication service. Node.js 22+.
+
+```sh
+npm ci
+node bin/faceboard.js serve --kiosk
+# from another terminal:
+node bin/faceboard.js show examples/yes-no.json
+node bin/faceboard.js wait --timeout 30
+node bin/faceboard.js idle
+```
+
+Until publication, use `node bin/faceboard.js` or install from the local
+checkout. The package is still private and not published on npm.
+For plain display use `serve`, then open http://127.0.0.1:3939 in a browser.
+`--kiosk`/ `--open` require a graphical session; set `--browser chromium`
+if Chrome is not installed. All commands accept the same `--port`.
+`serve --state-file /path/to/screen.json` selects the persistent state;
+default is under the user's XDG state directory.
+
+## Protocol
+
+A plain [Board JSON v1](https://github.com/freddiefujiwara/board-json)
+document or a faceboard v1 envelope is accepted by `show`. The envelope adds
+layout, face state, caption and up to six button IDs/labels. See the example.
+Board coordinates and supported primitive shapes follow the upstream spec.
+Unknown shape types are ignored, and text is drawn as plain text.
+A fresh screen starts a new interaction. The first valid button press wins;
+`wait` receives its ID once, even when the user presses before waiting.
+Stale presses are rejected. Timing out or replacing a screen returns a
+reason. A restart restores the last screen but starts a new interaction.
+
+CLI → POST /screen → server → SSE /events → browser. Browser buttons
+POST /press → server → GET /wait. Status-only updates use POST /status,
+with the current screen ID and face/caption patch (transient; does not rewrite the saved drawing). All mutation requests
+require JSON and the `X-Faceboard: 1` header. The server binds loopback,
+verifies Host and Origin, does not enable CORS, and rejects excessive input.
+Only trusted local processes should run on the host.
+
+The first vertical slice supports buttons, not arbitrary HTML, forms, voice
+SDK integration or cloud history. Those features, and weather/recipe/map
+widgets, are separate follow-up work. Face motion is a state indicator,
+not synchronized audio lip movement.
+
+```sh
+npm test # 100% JS line/branch/function coverage gate
+npx playwright install chromium --only-shell
+npm run test:browser
+npm pack --dry-run
+```
+
+## Future UI interoperability
+
+Board JSON is the drawing format; it does not define user input. The first
+vertical slice uses ordinary HTML buttons declared in a small envelope. Keep
+this boundary so an A2UI renderer and a custom Board JSON drawing component
+can coexist later without changing Board JSON or the local transport.
