@@ -18,7 +18,7 @@
     "test:browser": "node --test test/browser.test.mjs"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "keywords": [
     "local",
@@ -26,9 +26,21 @@
     "assistant"
   ],
   "author": "",
-  "license": "UNLICENSED",
-  "private": true,
+  "license": "MIT",
+  "private": false,
   "devDependencies": {
     "playwright": "1.65.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/freddiefujiwara/faceboard.git"
+  },
+  "homepage": "https://github.com/freddiefujiwara/faceboard#readme",
+  "bugs": {
+    "url": "https://github.com/freddiefujiwara/faceboard/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   }
 }

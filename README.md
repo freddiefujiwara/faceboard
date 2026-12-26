@@ -1,7 +1,7 @@
 # faceboard
 
 A local display surface for an assistant. No runtime dependencies, external
-server, cloud storage or authentication service. Node.js 22+.
+server, cloud storage or authentication service. Node.js 24+.
 
 ```sh
 npm ci
@@ -12,8 +12,13 @@ node bin/faceboard.js wait --timeout 30
 node bin/faceboard.js idle
 ```
 
-Until publication, use `node bin/faceboard.js` or install from the local
-checkout. The package is still private and not published on npm.
+Once the package is published to npm, start it with:
+
+```sh
+npx faceboard serve --kiosk
+```
+
+Before publication, use `node bin/faceboard.js` or install from the local checkout.
 For plain display use `serve`, then open http://127.0.0.1:2525 in a browser.
 `--kiosk`/ `--open` require a graphical session; set `--browser chromium`
 if Chrome is not installed. All commands accept the same `--port`.
@@ -57,3 +62,7 @@ Board JSON is the drawing format; it does not define user input. The first
 vertical slice uses ordinary HTML buttons declared in a small envelope. Keep
 this boundary so an A2UI renderer and a custom Board JSON drawing component
 can coexist later without changing Board JSON or the local transport.
+
+## License
+
+[MIT](LICENSE).
