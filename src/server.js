@@ -45,6 +45,7 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000}={}) {
   let revision = randomUUID();
   let pressed = null;
   let delivered = false;
+  let interactionOpen = screen.buttons.length > 0;
   const streams = new Set();
   const waiters = new Set();
   const snapshot = () => ({screen, revision, pressed});
@@ -62,6 +63,7 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000}={}) {
     save(stateFile, next);
     finishWaiters('screen_changed');
     screen = next; revision = randomUUID(); pressed = null; delivered = false;
+    interactionOpen = screen.buttons.length > 0;
     publish();
     return snapshot();
   }
@@ -70,7 +72,10 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000}={}) {
     let timer;
     const waiter = {finish(value) {clearTimeout(timer); waiters.delete(waiter); json(res,200,value);}};
     waiters.add(waiter);
-    timer = setTimeout(() => waiter.finish({reason:'timeout'}), timeout * 1000);
+    timer = setTimeout(() => {
+      if (waiters.size === 1) interactionOpen = false;
+      waiter.finish({reason:'timeout'});
+    }, timeout * 1000);
     res.on('close', () => {clearTimeout(timer); waiters.delete(waiter);});
   }
   const server = http.createServer(async (req,res) => {
@@ -109,7 +114,12 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000}={}) {
         if (req.headers['x-faceboard'] !== '1') throw httpError(403,'Missing faceboard header');
         if (Number(req.headers['content-length']) > MAX_BYTES) throw httpError(413,'Request too large');
         const input = await body(req);
-        if (route === '/screen') return json(res,200,replace(normalizeScreen(input)));
+        if (route === '/screen') {
+          if ((interactionOpen || (pressed && !delivered)) && url.searchParams.get('force') !== '1') {
+            throw httpError(409, 'An interaction is active; wait for it or explicitly replace it with force=1');
+          }
+          return json(res,200,replace(normalizeScreen(input)));
+        }
         if (route === '/status') {
           const next = updateStatus(screen,input);
           screen=next;
@@ -118,6 +128,7 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000}={}) {
         }
         if (!input || input.screenId !== screen.id || input.revision !== revision || !screen.buttons.some(b=>b.id===input.buttonId)) throw httpError(409,'Inactive screen or button');
         if (pressed) throw httpError(409,'A button has already been pressed');
+        interactionOpen=false;
         pressed={screenId:screen.id,buttonId:input.buttonId};
         if (waiters.size) {
           delivered=true;

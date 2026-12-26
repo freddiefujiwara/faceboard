@@ -19,13 +19,24 @@ function wrapText(text,maxWidth){
   const lines=[];
   for(const paragraph of text.split('\n')){
     let line='';
-    for(const char of paragraph){
+    for(const char of paragraph.match(/.[、。！？」』）】]*/gu)??[]){
       if(line && ctx.measureText(line+char).width>maxWidth){lines.push(line);line=char;}
       else line+=char;
     }
     lines.push(line);
   }
   return lines;
+}
+function drawText(o){
+  const width=Math.min(o.w,canvas.width-o.x);
+  const height=canvas.height-o.y;
+  if(width<=0||height<=0)return;
+  ctx.save();ctx.beginPath();ctx.rect(o.x,o.y,width,height);ctx.clip();
+  ctx.font=o.h+'px system-ui, sans-serif';ctx.textBaseline='top';
+  const spacing=o.h*1.25;
+  wrapText(o.text??'',width).slice(0,Math.max(0,Math.floor((height-o.h)/spacing)+1))
+    .forEach((line,index)=>ctx.fillText(line,o.x,o.y+index*spacing,width));
+  ctx.restore();
 }
 async function draw(board){
   const generation=++paintGeneration;
@@ -37,17 +48,17 @@ async function draw(board){
   [canvas.width,canvas.height]=board.orientation==='portrait'?[675,1200]:[1200,675];
   ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);
   board.objects.forEach((o,i)=>{
-    ctx.fillStyle=ctx.strokeStyle=o.color??'#214267';
+    ctx.fillStyle=ctx.strokeStyle=o.color??'#111111';
     if(o.type==='rect')ctx.fillRect(o.x,o.y,o.w,o.h);
     else if(o.type==='line'){ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(o.x+o.w,o.y+o.h);ctx.stroke();}
-    else if(o.type==='text'){ctx.font=o.h+'px system-ui, sans-serif';ctx.textBaseline='top';wrapText(o.text??'',o.w).forEach((line,index)=>ctx.fillText(line,o.x,o.y+index*o.h*1.25,o.w));}
+    else if(o.type==='text')drawText(o);
     else if(o.type==='image'&&images[i])ctx.drawImage(images[i],o.x,o.y,o.w,o.h);
   });
 }
 function apply(snapshot){
   current=snapshot;inFlight=false;
   const s=snapshot.screen;
-  screenEl.dataset.layout=s.layout;
+  screenEl.dataset.layout=s.layout;screenEl.dataset.hasButtons=String(s.buttons.length>0);
   contentEl.hidden=s.layout==='face';
   renderStatus(s.face,s.caption);
   draw(s.board);
@@ -69,7 +80,7 @@ async function press(buttonId,screenId,revision){
   finally{inFlight=false;disableButtons();}
 }
 const events=new EventSource('/events');
-events.addEventListener('screen',event=>{online=true;connection.textContent='';apply(JSON.parse(event.data));});
+events.addEventListener('screen',event=>{online=true;delete connection.dataset.disconnected;connection.textContent='';apply(JSON.parse(event.data));});
 events.addEventListener('status',event=>{const value=JSON.parse(event.data);if(current?.revision===value.revision){renderStatus(value.face,value.caption);}});
 events.addEventListener('pressed',event=>{const value=JSON.parse(event.data);if(current?.revision===value.revision){current.pressed=value.pressed;disableButtons();}});
-events.onerror=()=>{online=false;connection.textContent='再接続中…';disableButtons();};
+events.onerror=()=>{online=false;connection.dataset.disconnected='true';connection.textContent='接続が切れました。再接続中…';disableButtons();};

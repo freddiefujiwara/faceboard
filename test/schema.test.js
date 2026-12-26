@@ -12,6 +12,13 @@ test('portrait, unknown primitives, embedded images',()=>{
   assert.throws(()=>normalizeBoard({...board,objects:[{...shape,type:'image',src:'https://example.com/image'}]}),/data URL/);
   assert.equal(normalizeBoard({...board,objects:[{...shape,type:'image',src:'data:image/png;base64,AAAA'}]}).objects[0].src,'data:image/png;base64,AAAA');
 });
+test('WebP data URLs are accepted up to 2,000,000 characters',()=>{
+  const prefix='data:image/webp;base64,';
+  const src=prefix+'A'.repeat(2_000_000-prefix.length);
+  const image={id:'webp',type:'image',x:0,y:0,w:1,h:1,src};
+  assert.equal(normalizeBoard({...board,objects:[image]}).objects[0].src,src);
+  assert.throws(()=>normalizeBoard({...board,objects:[{...image,src:src+'A'}]}),/data URL/);
+});
 test('rejects malformed board, duplicate IDs, bounds and invalid layout',()=>{
   for(const item of [{...board,demo:false},{...board,orientation:'diagonal'}, {...board,objects:[board.objects[0],board.objects[0]]}, {...board,objects:[{...board.objects[0],w:0}]},{...board,objects:[{...board.objects[0],color:'red'}]}, {...board,objects:[{...board.objects[0],text:'a'.repeat(201)}]}]) assert.throws(()=>normalizeBoard(item));
   assert.throws(()=>normalizeScreen({faceboard:1,layout:'content'}));

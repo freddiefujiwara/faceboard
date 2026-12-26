@@ -45,7 +45,7 @@ export function normalizeBoard(value) {
     }
     if (entry.text !== undefined) result.text = string(entry.text, 200, 'object text');
     if (result.type === 'image') {
-      requireValue(typeof entry.src === 'string' && entry.src.length <= 120000 && imagePattern.test(entry.src), 'Image requires a PNG/JPEG/WebP data URL');
+      requireValue(typeof entry.src === 'string' && entry.src.length <= 2_000_000 && imagePattern.test(entry.src), 'Image requires a PNG/JPEG/WebP data URL');
       result.src = entry.src;
     }
     return result;

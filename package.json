@@ -1,6 +1,6 @@
 {
   "name": "faceboard",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Local, real-time display and interaction surface for assistants",
   "type": "module",
   "bin": {
