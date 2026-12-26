@@ -12,13 +12,13 @@ node bin/faceboard.js wait --timeout 30
 node bin/faceboard.js idle
 ```
 
-Once the package is published to npm, start it with:
+To use the published npm package:
 
 ```sh
 npx faceboard serve --kiosk
 ```
 
-Before publication, use `node bin/faceboard.js` or install from the local checkout.
+From a checkout, use `node bin/faceboard.js` instead.
 For plain display use `serve`, then open http://127.0.0.1:2525 in a browser.
 `--kiosk`/ `--open` require a graphical session; set `--browser chromium`
 if Chrome is not installed. All commands accept the same `--port`.
@@ -31,11 +31,22 @@ A plain [Board JSON v1](https://github.com/freddiefujiwara/board-json)
 document or a faceboard v1 envelope is accepted by `show`. The envelope adds
 layout, face state, caption and up to six button IDs/labels. See the example.
 Board coordinates and supported primitive shapes follow the upstream spec.
-Unknown shape types are ignored, and text is drawn as plain text.
+Unknown shape types are ignored. Plain text wraps at the configured object width
+and is clipped to that width and the canvas. An inline PNG, JPEG or WebP data URL
+can be up to 2,000,000 characters; the HTTP request-body limit is 6,200,000 bytes.
 A fresh screen starts a new interaction. The first valid button press wins;
 `wait` receives its ID once, even when the user presses before waiting.
-Stale presses are rejected. Timing out or replacing a screen returns a
-reason. A restart restores the last screen but starts a new interaction.
+Stale presses are rejected. A screen with unanswered buttons, or a buffered
+answer not yet picked up by `wait`, rejects replacements with HTTP 409. If the
+last waiter times out, the unanswered screen can be replaced. To intentionally
+cancel a question, use `show --force`, `idle --force` or `POST /screen?force=1`.
+A forced replacement notifies waiters with `screen_changed`. A restart restores
+the last screen but starts a new interaction.
+
+Use `faceboard thinking "処理中…"` to show a thinking face and progress caption
+right away. It won't interrupt an active question. Use the existing `/status`
+endpoint to update the face or caption on a screen you already own without
+replacing its drawing or buttons.
 
 CLI → POST /screen → server → SSE /events → browser. Browser buttons
 POST /press → server → GET /wait. Status-only updates use POST /status,
