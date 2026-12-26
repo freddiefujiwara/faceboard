@@ -7,10 +7,10 @@ import { parseArgs } from 'node:util';
 import { createFaceboard } from '../src/server.js';
 import { idleScreen, MAX_BYTES } from '../src/schema.js';
 
-const options = {port:{type:'string',default:'2525'},host:{type:'string',default:'127.0.0.1'},open:{type:'boolean'},kiosk:{type:'boolean'},timeout:{type:'string',default:'30'},'state-file':{type:'string'},browser:{type:'string'},help:{type:'boolean'}};
+const options = {port:{type:'string',default:'2525'},host:{type:'string',default:'127.0.0.1'},open:{type:'boolean'},kiosk:{type:'boolean'},timeout:{type:'string',default:'30'},'state-file':{type:'string'},force:{type:'boolean'},browser:{type:'string'},help:{type:'boolean'}};
 async function main() {
   const {values:v,positionals:[command,...args]} = parseArgs({options,allowPositionals:true});
-  if (!command || v.help) {console.log('faceboard serve [--port 2525] [--open|--kiosk]\nfaceboard show <file|- >\nfaceboard wait [--timeout 30]\nfaceboard idle\nfaceboard status'); return;}
+  if (!command || v.help) {console.log('faceboard serve [--port 2525] [--open|--kiosk]\nfaceboard show <file|-> [--force]\nfaceboard wait [--timeout 30]\nfaceboard idle [--force]\nfaceboard thinking <progress caption>\nfaceboard status'); return;}
   if (v.host !== '127.0.0.1') throw Error('Only 127.0.0.1 is supported');
   const port = Number(v.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid port');
@@ -38,6 +38,12 @@ async function main() {
     if (!response.ok) throw Error(data.error || 'HTTP '+response.status);
     console.log(JSON.stringify(data));
   };
+  const screenRoute=v.force?'/screen?force=1':'/screen';
+  if (command==='thinking') {
+    const caption=args.join(' ').trim();
+    if (!caption) throw Error('Expected a progress caption');
+    return request('/screen','POST',{faceboard:1,layout:'face',face:{state:'thinking'},caption});
+  }
   if (command==='show') {
     if (args.length>1) throw Error('Expected one JSON file or stdin');
     const source=args[0]??'-';
@@ -45,10 +51,10 @@ async function main() {
     for await (const chunk of (source==='-'?process.stdin:fs.createReadStream(source))) {
       size+=chunk.length;if(size>MAX_BYTES) throw Error('Input too large');chunks.push(chunk);
     }
-    return request('/screen','POST',JSON.parse(Buffer.concat(chunks).toString('utf8')));
+    return request(screenRoute,'POST',JSON.parse(Buffer.concat(chunks).toString('utf8')));
   }
   if (args.length) throw Error('Unexpected arguments');
-  if (command==='idle') return request('/screen','POST',idleScreen());
+  if (command==='idle') return request(screenRoute,'POST',idleScreen());
   if (command==='status') return request('/state');
   if (command==='wait') {
     const timeout=Number(v.timeout);
