@@ -49,13 +49,16 @@ test('server pushes initial screens, status and button results over SSE',async t
 test('press before wait is buffered; stale revision and replaced wait rejected',async t=>{
   const {post,get}=await setup(t);
   const first=await (await post('/screen',example)).json();
+  assert.equal((await post('/screen',{faceboard:1})).status,409);
   assert.equal((await post('/press',{screenId:example.id,revision:first.revision,buttonId:'no'})).status,200);
+  assert.equal((await post('/screen',{faceboard:1})).status,409);
   assert.equal((await (await get('/wait?timeout=0',{'X-Faceboard':'1'})).json()).buttonId,'no');
   const second=await(await post('/screen',example)).json();
   assert.notEqual(first.revision,second.revision);
   assert.equal((await post('/press',{screenId:example.id,revision:first.revision,buttonId:'yes'})).status,409);
   assert.equal((await post('/press',{screenId:example.id,revision:second.revision,buttonId:'invalid'})).status,409);
   assert.deepEqual(await(await get('/wait?timeout=0.01',{'X-Faceboard':'1'})).json(),{reason:'timeout'});
+  assert.equal((await post('/screen',{faceboard:1})).status,200);
 });
 test('cross-origin requests and malformed mutations cannot update local screen',async t=>{
   const {post,get,base}=await setup(t);
@@ -102,6 +105,13 @@ test('CLI show from stdin, waiting for real HTTP press, idle/status',async t=>{
   assert.equal((await wait).buttonId,'no');
   assert.equal((await cli(['idle',...args])).screen.layout,'face');
   assert.equal((await cli(['status',...args])).screen.layout,'face');
+  const thinking=await cli(['thinking','資料を','確認中',...args]);
+  assert.equal(thinking.screen.face.state,'thinking');
+  assert.equal(thinking.screen.caption,'資料を 確認中');
+  await assert.rejects(cli(['thinking',...args]),/progress caption/);
+  await cli(['show','-',...args],JSON.stringify(example));
+  await assert.rejects(cli(['thinking','進捗',...args]),/interaction is active/);
+  assert.equal((await cli(['idle','--force',...args])).screen.layout,'face');
 });
 test('health, asset routing, same-origin requests and malformed bodies',async t=>{
   const {base,post,get}=await setup(t);
@@ -138,7 +148,17 @@ test('waiters are bounded; first click is delivered once; replacement releases p
   assert.equal(outcomes.filter(o=>o.reason==='already_delivered').length,15);
   await post('/screen',example);
   const active=(await waiting()).pending;
-  await post('/screen',{faceboard:1});
+  assert.equal((await post('/screen',{faceboard:1})).status,409);
+  const short=(await waitingWithTimeout()).pending;
+  async function waitingWithTimeout(){
+    const ready=once(app.server,'request');
+    const pending=get('/wait?timeout=0.01',{'X-Faceboard':'1'});
+    await ready;
+    return {pending};
+  }
+  assert.deepEqual(await(await short).json(),{reason:'timeout'});
+  assert.equal((await post('/screen',{faceboard:1})).status,409);
+  assert.equal((await post('/screen?force=1',{faceboard:1})).status,200);
   assert.deepEqual(await(await active).json(),{reason:'screen_changed'});
 });
 test('SSE capacity, heartbeat and reconnect return current snapshot',async t=>{
