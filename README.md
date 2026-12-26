@@ -14,7 +14,7 @@ node bin/faceboard.js idle
 
 Until publication, use `node bin/faceboard.js` or install from the local
 checkout. The package is still private and not published on npm.
-For plain display use `serve`, then open http://127.0.0.1:3939 in a browser.
+For plain display use `serve`, then open http://127.0.0.1:2525 in a browser.
 `--kiosk`/ `--open` require a graphical session; set `--browser chromium`
 if Chrome is not installed. All commands accept the same `--port`.
 `serve --state-file /path/to/screen.json` selects the persistent state;
