@@ -74,3 +74,18 @@ test('HTTP error without error property is handled',async t=>{
   const r=await invoke(['status','--port',String(server.address().port)]);
   assert.equal(r.code,1);assert.match(r.err,/HTTP 500/);
 });
+test('default port 2525 serves and receives CLI commands without port flags', {timeout:5000}, async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'faceboard-default-port-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const {p,result}=launch(['serve','--state-file',join(dir,'state.json')]);
+  t.after(()=>p.kill());
+  const ready=await Promise.race([
+    once(p.stdout,'data').then(([data])=>String(data)),
+    result.then(r=>{throw Error('Default port server exited: '+r.err);})
+  ]);
+  assert.match(ready,/http:\/\/127\.0\.0\.1:2525/);
+  assert.equal((await(await fetch('http://127.0.0.1:2525/health')).json()).ok,true);
+  const shown=await invoke(['show'],{input:'{"faceboard":1,"id":"nico"}'});
+  assert.equal(shown.code,0);assert.equal(JSON.parse(shown.out).screen.id,'nico');
+  assert.equal(JSON.parse((await invoke(['status'])).out).screen.id,'nico');
+  p.kill('SIGTERM');assert.equal((await result).code,0);
+});
