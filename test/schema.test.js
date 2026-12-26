@@ -30,3 +30,9 @@ test('status update does not change the drawing or controls',()=>{
   assert.throws(()=>updateStatus(s,{id:'stale'}));
   assert.throws(()=>updateStatus(s,{id:s.id,board}));
 });
+test('implicit content layout and explicit face status variations',()=>{
+  const s=normalizeScreen({faceboard:1,board,face:{state:'thinking',expression:'sad'},caption:'x'});
+  assert.equal(s.layout,'content');
+  assert.equal(updateStatus(s,{id:s.id}).caption,'x');
+  assert.throws(()=>updateStatus(s,{id:s.id,face:[]}));
+});

@@ -19,9 +19,9 @@ async function body(req) {
   if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw httpError(415, 'Expected application/json');
   let size = 0;
   const chunks = [];
-  for await (const chunk of req) {
+  for await (const chunk of req.iterator({destroyOnReturn:false})) {
     size += chunk.length;
-    if (size > MAX_BYTES) throw httpError(413, 'Request too large');
+    if (size > MAX_BYTES) {req.resume(); throw httpError(413, 'Request too large');}
     chunks.push(chunk);
   }
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
@@ -40,7 +40,7 @@ function save(stateFile, screen) {
     fs.renameSync(tmp, stateFile);
   } finally { fs.rmSync(tmp, {force:true}); }
 }
-export function createFaceboard({stateFile=null}={}) {
+export function createFaceboard({stateFile=null, heartbeatMs=15000}={}) {
   let screen = load(stateFile);
   let revision = randomUUID();
   let pressed = null;
@@ -85,7 +85,8 @@ export function createFaceboard({stateFile=null}={}) {
       if (req.method === 'GET') {
         if (assets.has(route)) {
           const [file,type] = assets.get(route);
-          res.writeHead(200,{...headers,'Content-Type':type}); return res.end(fs.readFileSync(path.join(publicDir,file)));
+          const bytes=fs.readFileSync(path.join(publicDir,file));
+          res.writeHead(200,{...headers,'Content-Type':type}); return res.end(bytes);
         }
         if (route === '/health') return json(res,200,{ok:true});
         if (route === '/state') return json(res,200,snapshot());
@@ -128,11 +129,18 @@ export function createFaceboard({stateFile=null}={}) {
       }
       json(res,404,{error:'Not found'});
     } catch (err) {
-      if (!res.headersSent) json(res,err.status ?? 400,{error:err.status ? err.message : 'Invalid input or state: '+err.message});
-      else res.destroy();
+      json(res,err.status ?? 400,{error:err.status ? err.message : 'Invalid input or state: '+err.message});
     }
   });
-  const heartbeat = setInterval(()=>{for (const res of streams) if (!res.destroyed && res.writableLength < MAX_BYTES) res.write(': heartbeat\n\n');},15000);
+  const heartbeat = setInterval(()=>{for (const res of streams) if (!res.destroyed && res.writableLength < MAX_BYTES) res.write(': heartbeat\n\n');},heartbeatMs);
   heartbeat.unref();
-  return {server, close() {clearInterval(heartbeat); finishWaiters('server_closed'); for (const res of streams) res.end(); server.closeAllConnections(); return new Promise((resolve,reject)=>server.close(err=>err?reject(err):resolve()));}};
+  let closing;
+  return {server, close() {
+    if (closing) return closing;
+    clearInterval(heartbeat); finishWaiters('server_closed');
+    for (const res of streams) res.end();
+    closing = new Promise(resolve => server.close(resolve));
+    server.closeAllConnections();
+    return closing;
+  }};
 }

@@ -45,7 +45,7 @@ widgets, are separate follow-up work. Face motion is a state indicator,
 not synchronized audio lip movement.
 
 ```sh
-npm test
+npm test # 100% JS line/branch/function coverage gate
 npx playwright install chromium --only-shell
 npm run test:browser
 npm pack --dry-run

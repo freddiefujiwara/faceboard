@@ -21,8 +21,7 @@ async function main() {
     if ((v.open || v.kiosk) && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) throw Error('A graphical session is required to open a browser');
     const app=createFaceboard({stateFile});
     await new Promise((resolve,reject)=>{app.server.once('error',reject);app.server.listen(port,v.host,resolve);});
-    console.log(base);
-    for (const signal of ['SIGINT','SIGTERM']) process.once(signal,()=>app.close().catch(()=>{process.exitCode=1;}));
+    for (const signal of ['SIGINT','SIGTERM']) process.once(signal,()=>app.close());
     if (v.open || v.kiosk) {
       const browser=v.browser || process.env.FACEBOARD_BROWSER || 'google-chrome';
       const profile=path.join(path.dirname(stateFile),'chrome-profile');
@@ -30,6 +29,7 @@ async function main() {
       child.once('error',async err=>{console.error('Browser launch failed: '+err.message);process.exitCode=1;await app.close();});
       child.unref();
     }
+    console.log(base);
     return;
   }
   const request=async (route,method='GET',body) => {
