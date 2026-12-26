@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {readFile} from 'node:fs/promises';
+import {createFaceboard} from '../src/server.js';
+import {chromium} from 'playwright';
+
+test('real Chromium: face, screen update, click reply, refresh and idle',async t=>{
+  const app=createFaceboard();
+  app.server.listen(0,'127.0.0.1');await once(app.server,'listening');
+  t.after(()=>app.close());
+  const base='http://127.0.0.1:'+app.server.address().port;
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1280,height:720}});
+  const errors=[];page.on('pageerror',err=>errors.push(err.message));
+  await page.goto(base);await page.locator('#face-state').waitFor();
+  await page.waitForFunction(()=>document.querySelector('#connection').textContent==='');
+  assert.equal(await page.locator('#face-state').textContent(),'idle');
+  const payload=JSON.parse(await readFile(new URL('../examples/yes-no.json',import.meta.url),'utf8'));
+  const post=async(route,data)=>fetch(base+route,{method:'POST',headers:{'Content-Type':'application/json','X-Faceboard':'1'},body:JSON.stringify(data)});
+  const start=performance.now();
+  assert.equal((await post('/screen',payload)).status,200);
+  await page.getByRole('button',{name:'はい',exact:true}).waitFor();
+  await page.waitForFunction(()=>document.querySelector('#board').width===1200);
+  console.log('Local update to visible browser button: '+Math.round(performance.now()-start)+'ms');
+  assert.equal(await page.locator('#caption').textContent(),payload.caption);
+  assert.equal(await page.locator('#face-state').textContent(),'speaking');
+  assert.deepEqual(await page.locator('#board').evaluate(c=>Array.from(c.getContext('2d').getImageData(70,70,1,1).data)),[232,241,251,255]);
+  const wait=fetch(base+'/wait?timeout=5',{headers:{'X-Faceboard':'1'}});
+  await page.getByRole('button',{name:'はい',exact:true}).click();
+  assert.deepEqual(await (await wait).json(),{screenId:payload.id,buttonId:'yes'});
+  await page.reload();await page.getByRole('button',{name:'はい',exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'はい',exact:true}).isDisabled(),true);
+  await post('/screen',{faceboard:1,layout:'face'});
+  await page.waitForFunction(()=>document.querySelector('#screen').dataset.layout==='face');
+  assert.deepEqual(errors,[]);
+});

@@ -1,0 +1,138 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { MAX_BYTES, idleScreen, normalizeScreen, updateStatus } from './schema.js';
+
+const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
+const assets = new Map([['/',['index.html','text/html; charset=utf-8']], ['/app.js',['app.js','text/javascript; charset=utf-8']], ['/style.css',['style.css','text/css; charset=utf-8']]]);
+const headers = {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
+  'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
+const httpError = (status, message) => Object.assign(new Error(message), {status});
+function json(res, status, value) {
+  if (res.destroyed || res.writableEnded) return;
+  res.writeHead(status, {...headers, 'Content-Type':'application/json; charset=utf-8'});
+  res.end(JSON.stringify(value));
+}
+async function body(req) {
+  if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw httpError(415, 'Expected application/json');
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BYTES) throw httpError(413, 'Request too large');
+    chunks.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+  catch { throw httpError(400, 'Invalid JSON'); }
+}
+function load(stateFile) {
+  if (!stateFile || !fs.existsSync(stateFile)) return idleScreen();
+  return normalizeScreen(JSON.parse(fs.readFileSync(stateFile, 'utf8')));
+}
+function save(stateFile, screen) {
+  if (!stateFile) return;
+  fs.mkdirSync(path.dirname(stateFile), {recursive:true, mode:0o700});
+  const tmp = stateFile + '.' + randomUUID() + '.tmp';
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(screen), {mode:0o600, flag:'wx'});
+    fs.renameSync(tmp, stateFile);
+  } finally { fs.rmSync(tmp, {force:true}); }
+}
+export function createFaceboard({stateFile=null}={}) {
+  let screen = load(stateFile);
+  let revision = randomUUID();
+  let pressed = null;
+  let delivered = false;
+  const streams = new Set();
+  const waiters = new Set();
+  const snapshot = () => ({screen, revision, pressed});
+  function publish(event = 'screen', value = snapshot()) {
+    const data = 'event: ' + event + '\ndata: ' + JSON.stringify(value) + '\n\n';
+    for (const stream of streams) {
+      if (stream.destroyed || stream.writableLength > MAX_BYTES * 2) stream.destroy();
+      else stream.write(data);
+    }
+  }
+  function finishWaiters(reason) {
+    for (const waiter of [...waiters]) waiter.finish({reason});
+  }
+  function replace(next) {
+    save(stateFile, next);
+    finishWaiters('screen_changed');
+    screen = next; revision = randomUUID(); pressed = null; delivered = false;
+    publish();
+    return snapshot();
+  }
+  function addWaiter(res, timeout) {
+    if (waiters.size >= 16) return json(res, 429, {error:'Too many waiters'});
+    let timer;
+    const waiter = {finish(value) {clearTimeout(timer); waiters.delete(waiter); json(res,200,value);}};
+    waiters.add(waiter);
+    timer = setTimeout(() => waiter.finish({reason:'timeout'}), timeout * 1000);
+    res.on('close', () => {clearTimeout(timer); waiters.delete(waiter);});
+  }
+  const server = http.createServer(async (req,res) => {
+    try {
+      const port = server.address()?.port;
+      const host = req.headers.host;
+      if (!['127.0.0.1:'+port, 'localhost:'+port].includes(host)) throw httpError(403, 'Invalid Host');
+      if (req.headers.origin && req.headers.origin !== 'http://'+host) throw httpError(403,'Invalid Origin');
+      if (req.headers['sec-fetch-site'] === 'cross-site') throw httpError(403,'Cross-site request');
+      const url = new URL(req.url, 'http://'+host);
+      const route = url.pathname;
+      if (req.method === 'GET') {
+        if (assets.has(route)) {
+          const [file,type] = assets.get(route);
+          res.writeHead(200,{...headers,'Content-Type':type}); return res.end(fs.readFileSync(path.join(publicDir,file)));
+        }
+        if (route === '/health') return json(res,200,{ok:true});
+        if (route === '/state') return json(res,200,snapshot());
+        if (route === '/events') {
+          if (streams.size >= 16) throw httpError(429,'Too many streams');
+          res.writeHead(200,{...headers,'Content-Type':'text/event-stream','Connection':'keep-alive'});
+          res.write('event: screen\ndata: '+JSON.stringify(snapshot())+'\n\n');
+          streams.add(res); res.on('close',()=>streams.delete(res)); return;
+        }
+        if (route === '/wait') {
+          if (req.headers['x-faceboard'] !== '1') throw httpError(403,'Missing faceboard header');
+          const timeout = Number(url.searchParams.get('timeout') ?? '30');
+          if (!Number.isFinite(timeout) || timeout < 0 || timeout > 300) throw httpError(400,'Timeout must be 0–300 seconds');
+          if (pressed && !delivered) {delivered=true; return json(res,200,pressed);}
+          if (pressed) return json(res,200,{reason:'already_delivered'});
+          return addWaiter(res,timeout);
+        }
+      }
+      if (req.method === 'POST' && ['/screen','/status','/press'].includes(route)) {
+        if (req.headers['x-faceboard'] !== '1') throw httpError(403,'Missing faceboard header');
+        if (Number(req.headers['content-length']) > MAX_BYTES) throw httpError(413,'Request too large');
+        const input = await body(req);
+        if (route === '/screen') return json(res,200,replace(normalizeScreen(input)));
+        if (route === '/status') {
+          const next = updateStatus(screen,input);
+          screen=next;
+          publish('status',{revision,face:screen.face,caption:screen.caption});
+          return json(res,200,snapshot());
+        }
+        if (!input || input.screenId !== screen.id || input.revision !== revision || !screen.buttons.some(b=>b.id===input.buttonId)) throw httpError(409,'Inactive screen or button');
+        if (pressed) throw httpError(409,'A button has already been pressed');
+        pressed={screenId:screen.id,buttonId:input.buttonId};
+        if (waiters.size) {
+          delivered=true;
+          const [first,...rest]=[...waiters]; first.finish(pressed);
+          for (const waiter of rest) waiter.finish({reason:'already_delivered'});
+        }
+        publish('pressed',{revision,pressed});
+        return json(res,200,{ok:true});
+      }
+      json(res,404,{error:'Not found'});
+    } catch (err) {
+      if (!res.headersSent) json(res,err.status ?? 400,{error:err.status ? err.message : 'Invalid input or state: '+err.message});
+      else res.destroy();
+    }
+  });
+  const heartbeat = setInterval(()=>{for (const res of streams) if (!res.destroyed && res.writableLength < MAX_BYTES) res.write(': heartbeat\n\n');},15000);
+  heartbeat.unref();
+  return {server, close() {clearInterval(heartbeat); finishWaiters('server_closed'); for (const res of streams) res.end(); server.closeAllConnections(); return new Promise((resolve,reject)=>server.close(err=>err?reject(err):resolve()));}};
+}
