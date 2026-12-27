@@ -22,7 +22,7 @@ async function drawInitial(state){
   const started=performance.now();
   const paint=now=>{
     if(generation!==paintGeneration)return;
-    renderBoard(canvas,scene,{width:canvas.clientWidth,height:canvas.clientHeight,elapsedMs:reducedMotion()?0:now-started,style:{background:'#E4EBEF',rectRadius:0,fontFamily:'system-ui, sans-serif',fontWeight:600}});
+    renderBoard(canvas,scene,{width:canvas.clientWidth,height:canvas.clientHeight,elapsedMs:reducedMotion()?0:Math.max(0,now-started),style:{background:'#E4EBEF',rectRadius:0,fontFamily:'system-ui, sans-serif',fontWeight:600}});
     if(!reducedMotion())animationFrame=requestAnimationFrame(paint);
   };
   paint(started);
@@ -79,7 +79,7 @@ function apply(snapshot){
   screenEl.dataset.layout=s.layout;screenEl.dataset.hasButtons=String(s.buttons.length>0);
   const initial=!s.board;
   contentEl.hidden=s.layout==='face'&&!initial;
-  faceEl.hidden=initial;
+  faceEl.classList.toggle('visually-hidden',initial);
   renderStatus(s.face,s.caption);
   if(initial)drawInitial(s.face.state);else{cancelAnimationFrame(animationFrame);draw(s.board);}
   buttonsEl.replaceChildren();

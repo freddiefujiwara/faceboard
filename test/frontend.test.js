@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 class Element {
-  constructor(){this.dataset={};this.children=[];this.textContent='';this.disabled=false;this.hidden=false;this.handlers={};}
+  constructor(){this.dataset={};this.children=[];this.textContent='';this.disabled=false;this.hidden=false;this.handlers={};this.classes=new Set();this.classList={toggle:(name,force)=>force?this.classes.add(name):this.classes.delete(name),contains:name=>this.classes.has(name)};}
   querySelectorAll(){return this.children;}
   replaceChildren(){this.children=[];}
   append(el){this.children.push(el);}
@@ -53,7 +53,7 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   sse.emit('screen',{screen:{...base,face:{expression:'normal',state:'speaking'}},revision:'speaking',pressed:null});
   sse.emit('screen',{screen:base,revision:'idle',pressed:null});
   assert.equal(els.screen.dataset.hasButtons,'false');
-  assert.equal(els.content.hidden,false);assert.equal(els.face.hidden,true);
+  assert.equal(els.content.hidden,false);assert.equal(els.face.hidden,false);assert.equal(els.face.classList.contains('visually-hidden'),true);
   await flush();
   assert(calls.some(x=>x[0]==='text'&&x[1]==='待機中'));
   assert(calls.some(x=>x[0]==='ellipse'));
@@ -73,7 +73,7 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   const screen={...base,layout:'content',board:drawing,caption:'Choose',buttons:[{id:'yes',label:'はい'}]};
   const snapshot={screen,revision:'r1',pressed:null};
   sse.emit('screen',snapshot);
-  assert.equal(els.content.hidden,false);assert.equal(els.screen.dataset.hasButtons,'true');
+  assert.equal(els.content.hidden,false);assert.equal(els.face.hidden,false);assert.equal(els.face.classList.contains('visually-hidden'),false);assert.equal(els.screen.dataset.hasButtons,'true');
   assert.equal(els.buttons.children[0].textContent,'はい');
   stalePaint(performance.now()+200);
   pendingImages[0].onload();pendingImages[1].onerror();await flush();
