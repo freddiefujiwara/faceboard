@@ -3,7 +3,7 @@
 // code. They check behaviour only (pixels, geometry, accessibility, protocol),
 // not DOM structure or class names, so they apply to any implementation.
 // Covers: caption stays on screen, no visible DOM face leaks over the canvas,
-// explicit split keeps its face, full-screen canvas with a pointer-transparent
+// legacy split still accepts the protocol and draws a full board, full-screen canvas with a pointer-transparent
 // overlay, role=img, portrait boards, and a viewport change on the same
 // unanswered screen without a new screen event (canvas redraw, caption,
 // focus, unanswered state). Run with `node --test test/fullscreen.e2e.test.mjs`
@@ -36,7 +36,7 @@ async function start(t) {
   const state = async () => (await fetch(base + '/state')).json();
   return {app, base, post, state};
 }
-// Static pixels: no avatar blink or initial-board animation between screenshots.
+// Static pixels: no initial-board animation between screenshots.
 async function open(t, base, options = {}) {
   const context = await browser.newContext({reducedMotion:'reduce', ...options});
   t.after(() => context.close());
@@ -154,26 +154,27 @@ test('1. the caption stays visible on screen over the full-screen board', async 
   }
 });
 
-test('2. no DOM face leaks onto the full-screen canvas, and the Assistant region stays announced', async t => {
+test('2. no old HTML face remains, and the Assistant region stays announced', async t => {
   const {base, post} = await start(t);
   for (const {name, ...options} of viewports) {
     await post('/screen?force=1', idle);
     const page = await open(t, base, options);
     assert.equal(await page.getByRole('region', {name:'Assistant'}).count(), 1, name + ': Assistant region missing');
     assert.equal(await page.locator('#face-state').getAttribute('aria-live'), 'polite', name);
-    assert.equal(await painted(page, '#face'), false, name + ' initial: the DOM face is painted on screen');
+    assert.equal(await page.locator('#face, .avatar, .eyes, .mouth').count(), 0, name + ': old face markup is present');
+    assert.equal(await painted(page, '#assistant-status'), false, name + ' initial: assistant status is painted on screen');
     await post('/screen?force=1', question);
     await page.getByRole('button', {name:'はい', exact:true}).waitFor();
     await waitForBoard(page, [1200, 675], card, [LIGHT, LIGHT], name);
     assert.equal((await page.locator('#face-state').textContent()).trim(), 'speaking', name + ': face state not announced');
-    assert.equal(await painted(page, '#face'), false, name + ' content: the DOM face is painted on screen');
+    assert.equal(await painted(page, '#assistant-status'), false, name + ' content: assistant status is painted on screen');
     assert.equal(await page.getByRole('region', {name:'Assistant'}).count(), 1, name + ': Assistant region missing');
     assert.deepEqual(page.errors, [], name);
     await page.context().close();
   }
 });
 
-test('3. explicit split layout keeps the visible face beside the board, as before', async t => {
+test('3. legacy split and face layouts with a board both use the full Canvas', async t => {
   const {base, post, state} = await start(t);
   for (const {name, ...options} of [viewports[0], viewports[2]]) {
     await post('/screen?force=1', split);
@@ -181,16 +182,23 @@ test('3. explicit split layout keeps the visible face beside the board, as befor
     await page.getByRole('button', {name:'はい', exact:true}).waitFor();
     await waitForBoard(page, [1200, 675], card, [LIGHT, LIGHT], name);
     assert.equal(await page.locator('#screen').getAttribute('data-layout'), 'split', name);
-    assert.ok(await painted(page, '#face'), name + ': split must show the face');
-    const face = await box(page, '#face'), board = await box(page, '#board');
-    assertOnScreen(face, page, name + ': face');
-    assert.ok(face.width >= 80 && face.height >= 60, name + ': split face is too small ' + JSON.stringify(face));
-    assert.ok(face.left >= board.right - 1, name + ': face must sit to the right of the board, not over it ' + JSON.stringify({face, board}));
+    assert.equal((await state()).screen.layout, 'split', name + ': the legacy field is accepted');
+    await waitForCrispCanvas(page, name);
+    assertFullScreen(await backing(page), name);
+    assert.equal(await page.locator('#face, .avatar, .eyes, .mouth').count(), 0, name + ': no old face markup');
+    assert.equal(await painted(page, '#assistant-status'), false, name + ': no visible assistant status');
     assertOnScreen(await box(page, '#caption'), page, name + ': caption');
     assert.ok(await painted(page, '#caption'), name + ': split caption is not painted');
     await page.getByRole('button', {name:'いいえ', exact:true}).click();
     await page.waitForFunction(() => document.querySelector('#buttons button').disabled);
     assert.deepEqual((await state()).pressed, {screenId:'split-check', buttonId:'no'}, name);
+    // Even the old 'face' layout must show a supplied board, never hide it.
+    await post('/screen?force=1', {...question, layout:'face'});
+    await page.waitForFunction(() => document.querySelector('#screen').dataset.layout === 'face');
+    await waitForBoard(page, [1200, 675], card, [LIGHT, LIGHT], name);
+    assertFullScreen(await backing(page), name + ' face with board');
+    assert.equal((await state()).screen.layout, 'face');
+
     assert.deepEqual(page.errors, [], name);
     await page.context().close();
   }
@@ -279,4 +287,35 @@ test('6. a viewport change on the same unanswered screen redraws the canvas and 
   await page.keyboard.press('Enter');
   assert.deepEqual(await (await wait).json(), {screenId:'fullscreen-check', buttonId:'yes'}, 'the kept screen still answers after resizing');
   assert.deepEqual(page.errors, []);
+});
+
+test('7. a delayed first SSE screen never shows an old HTML face or a blank Canvas after JS is ready', async t => {
+  const {base, post} = await start(t);
+  await post('/screen?force=1', question);
+  const context = await browser.newContext({...PC, reducedMotion:'reduce'});
+  t.after(() => context.close());
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', err => errors.push(err.message));
+  let release;
+  const gate = new Promise(resolve => {release = resolve;});
+  await page.route('**/events', async route => {await gate; await route.continue();});
+  // The pending EventSource does not stop HTML/JS loading.
+  await page.goto(base);
+  try {
+    assert.equal(await page.locator('#face, .avatar, .eyes, .mouth').count(), 0);
+    assert.equal(await page.getByRole('region', {name:'Assistant'}).count(), 1);
+    assert.equal(await page.locator('#connection').textContent(), '接続中…');
+    // The idle design paints this center color before receiving any server data.
+    await waitForBoard(page, [1200, 675], [[600, 337]], [[248, 250, 250, 255]], 'startup');
+    await waitForCrispCanvas(page, 'startup');
+    assertFullScreen(await backing(page), 'startup');
+    assert.equal(await page.getByRole('button').count(), 0);
+    assert.equal(await page.locator('#face-state').textContent(), 'idle');
+  } finally { release(); }
+  await page.getByRole('button', {name:'はい', exact:true}).waitFor();
+  await waitForBoard(page, [1200, 675], card, [LIGHT, LIGHT], 'connected');
+  assert.equal(await page.locator('#connection').textContent(), '');
+  assert.equal(await page.locator('#caption').textContent(), question.caption);
+  assert.deepEqual(errors, []);
 });

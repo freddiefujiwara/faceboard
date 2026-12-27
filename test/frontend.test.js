@@ -9,7 +9,7 @@ class Element {
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 test('frontend renders Board JSON, handles actions, stale events and reconnects',async t=>{
-  const ids=['screen','face','face-state','caption','content','buttons','board','connection'];
+  const ids=['screen','face-state','caption','buttons','board','connection'];
   const els=Object.fromEntries(ids.map(k=>[k,new Element()]));
   const calls=[];
   const ctx={
@@ -45,18 +45,20 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   Object.assign(globalThis,{
     document:{querySelector:s=>els[s.slice(1)],createElement:tag=>{assert.equal(tag,'button');return new Element();}},
     EventSource:Events,Image:Img,
-    addEventListener:(type,fn)=>{assert.equal(type,'resize');resizeHandler=fn;},
+    addEventListener:(type,fn)=>{assert.equal(type,'resize');resizeHandler=fn;fn();},
     fetch:async (...args)=>request(...args),requestAnimationFrame:raf,cancelAnimationFrame:()=>{rafCallback=null;},matchMedia:undefined
   });
   t.after(()=>Object.assign(globalThis,old));
   await import('../public/app.js');
-  resizeHandler(); // before the first screen there is nothing to repaint
+  resizeHandler(); // initial Canvas already exists
+  await flush();
+  assert(calls.some(x=>x[0]==='text'&&x[1]==='待機中'),'the initial board must render before any SSE screen');
+  calls.length=0;
   const face={expression:'normal',state:'idle'};
   const base={id:'a',layout:'face',face,caption:'',board:null,buttons:[]};
   sse.emit('screen',{screen:{...base,face:{expression:'normal',state:'speaking'}},revision:'speaking',pressed:null});
   sse.emit('screen',{screen:base,revision:'idle',pressed:null});
   assert.equal(els.screen.dataset.hasButtons,'false');
-  assert.equal(els.content.hidden,false);assert.equal(els.face.hidden,false);assert.equal(els.face.classList.contains('visually-hidden'),true);
   await flush();
   assert(calls.some(x=>x[0]==='text'&&x[1]==='待機中'));
   assert(calls.some(x=>x[0]==='ellipse'));
@@ -76,7 +78,7 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   const screen={...base,layout:'content',board:drawing,caption:'Choose',buttons:[{id:'yes',label:'はい'}]};
   const snapshot={screen,revision:'r1',pressed:null};
   sse.emit('screen',snapshot);
-  assert.equal(els.content.hidden,false);assert.equal(els.face.hidden,false);assert.equal(els.face.classList.contains('visually-hidden'),false);assert.equal(els.screen.dataset.hasButtons,'true');
+  assert.equal(els.screen.dataset.hasButtons,'true');
   assert.equal(els.buttons.children[0].textContent,'はい');
   stalePaint(performance.now()+200);
   pendingImages[0].onload();pendingImages[1].onerror();await flush();
@@ -92,7 +94,7 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   sse.emit('status',{revision:'stale',face:{expression:'sad',state:'thinking'},caption:'ignore'});
   assert.equal(els.caption.textContent,'Choose');
   sse.emit('status',{revision:'r1',face:{expression:'happy',state:'speaking'},caption:'Speaking'});
-  assert.equal(els.face.dataset.state,'speaking');assert.equal(els.caption.textContent,'Speaking');
+  assert.equal(els['face-state'].textContent,'speaking');assert.equal(els.caption.textContent,'Speaking');
   const oldButton=els.buttons.children[0];
   sse.onerror();assert.equal(oldButton.disabled,true);oldButton.handlers.click();
   assert.equal(els.connection.dataset.disconnected,'true');assert.match(els.connection.textContent,/接続が切れました/);

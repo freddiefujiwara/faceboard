@@ -2,10 +2,8 @@ import {prepareBoard,renderBoard} from './vendor/board-json/index.mjs';
 import {prepareUserBoard} from './board-adapter.js';
 import {initialBoardForState} from './initial-boards.js';
 const screenEl=document.querySelector('#screen');
-const faceEl=document.querySelector('#face');
 const stateEl=document.querySelector('#face-state');
 const captionEl=document.querySelector('#caption');
-const contentEl=document.querySelector('#content');
 const buttonsEl=document.querySelector('#buttons');
 const canvas=document.querySelector('#board');
 const connection=document.querySelector('#connection');
@@ -50,18 +48,14 @@ function disableButtons() {
   for(const b of buttonsEl.querySelectorAll('button')) b.disabled=!online||inFlight||Boolean(current?.pressed);
 }
 function renderStatus(face,caption) {
-  faceEl.dataset.state=face.state;faceEl.dataset.expression=face.expression;
   stateEl.textContent=face.state;captionEl.textContent=caption;
 }
 function apply(snapshot){
   current=snapshot;inFlight=false;
   const s=snapshot.screen;
   screenEl.dataset.layout=s.layout;screenEl.dataset.hasButtons=String(s.buttons.length>0);
-  const initial=!s.board;
-  contentEl.hidden=s.layout==='face'&&!initial;
-  faceEl.classList.toggle('visually-hidden',initial);
   renderStatus(s.face,s.caption);
-  if(initial)drawInitial(s.face.state);else draw(s.board);
+  if(s.board)draw(s.board);else drawInitial(s.face.state);
   buttonsEl.replaceChildren();
   for(const item of s.buttons){
     const b=document.createElement('button');b.textContent=item.label;b.type='button';b.dataset.buttonId=item.id;
@@ -79,6 +73,8 @@ async function press(buttonId,screenId,revision){
   }catch{connection.textContent='回答を確認できません。再接続をお待ちください。';}
   finally{inFlight=false;disableButtons();}
 }
+// Draw the initial board before connecting to the server.
+drawInitial('idle');
 globalThis.addEventListener('resize',()=>repaint());
 const events=new EventSource('/events');
 events.addEventListener('screen',event=>{online=true;delete connection.dataset.disconnected;connection.textContent='';apply(JSON.parse(event.data));});

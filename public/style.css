@@ -1,37 +1,13 @@
-/* 案B: the board Canvas covers the whole viewport and the caption /
-   answer buttons float over it in a pointer-transparent overlay, so the
-   board is never shrunk by the controls. The explicit split layout is
-   the exception: it keeps the old grid with the DOM face beside the
-   board and the caption/buttons below. External stylesheet only, so the
-   existing CSP (style-src 'self') holds. */
+/* One full-screen Canvas. Captions and answer buttons stay on top. */
 :root{color-scheme:light;font-family:system-ui,sans-serif;background:#fff;color:#111}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;overflow:hidden;overscroll-behavior:none}
 #screen{position:relative;height:100dvh}
-/* The DOM face is announced, not painted, whenever a board (initial or
-   user) is on the Canvas; split with a user board shows it again below. */
-#face.visually-hidden,#screen[data-layout=content] #face{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
-#face{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1rem;height:100%;min-height:0}
-#face-state{color:#222;font-size:clamp(14px,2vw,20px);letter-spacing:.12em;text-transform:uppercase}
-.avatar{display:grid;place-content:center;gap:1.8rem;background:#f5f5f5;border:2px solid #222;border-radius:40%;width:min(52vw,45vh,360px);aspect-ratio:1.2;box-shadow:0 0 1rem #0002}
-.eyes{display:flex;gap:2.5rem;justify-content:center}
-.eyes i{height:clamp(20px,5vw,44px);width:clamp(14px,3vw,26px);border-radius:60%;background:#111;animation:blink 5s infinite}
-.mouth{margin:auto;width:35px;height:8px;border:3px solid #111;border-radius:20px}
-#face[data-expression=happy] .mouth{height:22px;border-top:0;border-radius:0 0 20px 20px}
-#face[data-expression=sad] .mouth{height:22px;border-bottom:0;border-radius:20px 20px 0 0}
-#face[data-state=speaking] .mouth{animation:speak .35s infinite alternate}
-#face[data-state=listening] .avatar{box-shadow:0 0 1rem #0005}
-#face[data-state=thinking] .avatar{animation:think 2s infinite alternate}
-@keyframes speak{to{height:22px;width:25px}}
-@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
-@keyframes think{to{opacity:.7}}
-/* Full-viewport board. The renderer aspect-fits the Board JSON
-   coordinate space (1200x675 / 675x1200) inside the Canvas backing
-   store, which app.js keeps at displayed size x devicePixelRatio. */
-#content{position:absolute;inset:0;overflow:hidden}
-#content[hidden]{display:none}
-#board{display:block;width:100%;height:100%;background:white}
+/* This region is for screen readers, not a second face. */
+#assistant-status{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+/* Fit the whole board into the full-screen Canvas. */
+#board{position:absolute;inset:0;display:block;width:100%;height:100%;background:#fff}
 /* Caption + buttons over the board. The overlay itself never takes the
    pointer; only the buttons do, so the Canvas stays reachable. */
 #overlay{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));pointer-events:none}
@@ -44,21 +20,8 @@ button:disabled{opacity:.5;cursor:default}
 button:focus-visible{outline:4px solid #111;outline-offset:3px}
 #screen[data-has-buttons=true] #caption{font-size:clamp(24px,4vw,54px);font-weight:750}
 #screen[data-has-buttons=true] #buttons button{min-height:clamp(52px,9vh,96px);min-width:clamp(88px,15vw,220px);font-size:clamp(22px,3.2vw,46px);overflow-wrap:anywhere;max-width:100%}
-#screen[data-has-buttons=true] #face{gap:.55rem;overflow:hidden}
-#screen[data-has-buttons=true] .avatar{width:min(28vw,20vh,160px);gap:.6rem}
-#screen[data-has-buttons=true] .eyes{gap:1rem}
-#screen[data-has-buttons=true] .eyes i{width:clamp(9px,1.3vw,19px);height:clamp(14px,2vh,28px)}
-#screen[data-has-buttons=true] #face-state{font-size:clamp(12px,2vw,16px)}
-/* Split keeps the pre-案B grid: board left, visible face right,
-   caption/buttons in a row below (no overlay, no full screen). */
-#screen[data-layout=split]{display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;padding:clamp(12px,2vw,30px);max-width:1800px;margin:auto}
-#screen[data-layout=split] #content{position:relative;inset:auto;grid-area:1/1;min-width:0;min-height:0}
-#screen[data-layout=split] #board{border-radius:12px}
-#screen[data-layout=split] #face{grid-area:1/2;height:auto}
-#screen[data-layout=split] #overlay{position:static;grid-column:1/-1;padding:0;pointer-events:auto}
 #connection{position:fixed;z-index:2;right:12px;top:0;color:#111;background:#fff;font-size:14px;pointer-events:none}
 #connection:empty{display:none}
 #connection[data-disconnected]{inset:max(12px,4vh) 12px auto;margin:0 auto;width:fit-content;max-width:calc(100% - 24px);padding:clamp(12px,3vw,30px);border:4px solid #111;border-radius:16px;box-shadow:0 5px 24px #0004;font-size:clamp(24px,5vw,68px);font-weight:800;text-align:center;overflow-wrap:anywhere}
-@media(max-width:650px){#screen[data-layout=split]{grid-template-columns:minmax(0,1fr) 110px}#screen[data-layout=split] .avatar{width:100px;gap:.5rem}#screen[data-layout=split] .eyes{gap:.5rem}#screen[data-layout=split] .eyes i{width:10px;height:20px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
 @media(forced-colors:active){button,#connection[data-disconnected]{border:2px solid ButtonText}button:focus-visible{outline-color:Highlight}}
