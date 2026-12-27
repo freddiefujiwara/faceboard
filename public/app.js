@@ -1,3 +1,5 @@
+import {prepareBoard,renderBoard} from './vendor/board-json/index.mjs';
+import {initialBoardForState} from './initial-boards.js';
 const screenEl=document.querySelector('#screen');
 const faceEl=document.querySelector('#face');
 const stateEl=document.querySelector('#face-state');
@@ -7,7 +9,24 @@ const buttonsEl=document.querySelector('#buttons');
 const canvas=document.querySelector('#board');
 const connection=document.querySelector('#connection');
 const ctx=canvas.getContext('2d');
-let current, paintGeneration=0, online=false, inFlight=false;
+let current, paintGeneration=0, online=false, inFlight=false, animationFrame=0;
+const preparedInitial=new Map();
+const reducedMotion=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
+async function drawInitial(state){
+  const generation=++paintGeneration;
+  cancelAnimationFrame(animationFrame);
+  const board=initialBoardForState(state);
+  if(!preparedInitial.has(board))preparedInitial.set(board,await prepareBoard(board));
+  if(generation!==paintGeneration)return;
+  const scene=preparedInitial.get(board);
+  const started=performance.now();
+  const paint=now=>{
+    if(generation!==paintGeneration)return;
+    renderBoard(canvas,scene,{width:canvas.clientWidth,height:canvas.clientHeight,elapsedMs:reducedMotion()?0:now-started,style:{background:'#E4EBEF',rectRadius:0,fontFamily:'system-ui, sans-serif',fontWeight:600}});
+    if(!reducedMotion())animationFrame=requestAnimationFrame(paint);
+  };
+  paint(started);
+}
 function disableButtons() {
   for(const b of buttonsEl.querySelectorAll('button')) b.disabled=!online||inFlight||Boolean(current?.pressed);
 }
@@ -40,7 +59,6 @@ function drawText(o){
 }
 async function draw(board){
   const generation=++paintGeneration;
-  if(!board)return;
   const images=await Promise.all(board.objects.map(o=>o.type==='image'?new Promise(resolve=>{
     const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=o.src;
   }):null));
@@ -59,9 +77,11 @@ function apply(snapshot){
   current=snapshot;inFlight=false;
   const s=snapshot.screen;
   screenEl.dataset.layout=s.layout;screenEl.dataset.hasButtons=String(s.buttons.length>0);
-  contentEl.hidden=s.layout==='face';
+  const initial=!s.board;
+  contentEl.hidden=s.layout==='face'&&!initial;
+  faceEl.hidden=initial;
   renderStatus(s.face,s.caption);
-  draw(s.board);
+  if(initial)drawInitial(s.face.state);else{cancelAnimationFrame(animationFrame);draw(s.board);}
   buttonsEl.replaceChildren();
   for(const item of s.buttons){
     const b=document.createElement('button');b.textContent=item.label;b.type='button';b.dataset.buttonId=item.id;
@@ -81,6 +101,6 @@ async function press(buttonId,screenId,revision){
 }
 const events=new EventSource('/events');
 events.addEventListener('screen',event=>{online=true;delete connection.dataset.disconnected;connection.textContent='';apply(JSON.parse(event.data));});
-events.addEventListener('status',event=>{const value=JSON.parse(event.data);if(current?.revision===value.revision){renderStatus(value.face,value.caption);}});
+events.addEventListener('status',event=>{const value=JSON.parse(event.data);if(current?.revision===value.revision){renderStatus(value.face,value.caption);if(!current.screen.board)drawInitial(value.face.state);}});
 events.addEventListener('pressed',event=>{const value=JSON.parse(event.data);if(current?.revision===value.revision){current.pressed=value.pressed;disableButtons();}});
 events.onerror=()=>{online=false;connection.dataset.disconnected='true';connection.textContent='接続が切れました。再接続中…';disableButtons();};
