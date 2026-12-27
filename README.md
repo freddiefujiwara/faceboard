@@ -30,6 +30,16 @@ default is under the user's XDG state directory.
 A plain [Board JSON v1](https://github.com/freddiefujiwara/board-json)
 document or a faceboard v1 envelope is accepted by `show`. The envelope adds
 layout, face state, caption and up to six button IDs/labels. See the example.
+
+Faceboard 1.0.3 uses one full-screen Canvas. It shows the Board JSON you
+send, or its initial face board if you send no board. The initial face is
+drawn even before the server connection is ready. Captions and answer
+buttons remain separate HTML overlays.
+
+The legacy layout values (`face`, `content`, `split`) are still accepted.
+They no longer change the drawing area. The old HTML face and fixed split
+view are gone. To show a face and other content side by side, send one
+Board JSON board with both. The face state remains available to screen readers.
 Board coordinates and supported primitive shapes follow the upstream spec.
 Unknown shape types are ignored. Plain text wraps at the configured object width
 and is clipped to that width and the canvas. An inline PNG, JPEG or WebP data URL

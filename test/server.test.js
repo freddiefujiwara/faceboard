@@ -75,7 +75,10 @@ test('cross-origin requests and malformed mutations cannot update local screen',
   assert.equal((await get('/state')).status,200);
   assert.equal((await(await get('/state')).json()).screen.layout,'face');
   const page=await fetch(base);assert.match(page.headers.get('content-security-policy'),/frame-ancestors 'none'/);
-  assert.match(await page.text(),/id="face"/);
+  const html=await page.text();
+  assert.match(html,/<canvas id="board"/);
+  assert.match(html,/id="assistant-status"/);
+  assert.doesNotMatch(html,/id="face"|class="avatar"/);
 });
 test('state persists, but button result does not leak across restart',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'faceboard-test-'));t.after(()=>rm(dir,{recursive:true,force:true}));

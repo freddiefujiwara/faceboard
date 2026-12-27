@@ -72,7 +72,7 @@ const idle = {faceboard:1, layout:'face'};
 // the canvas backing store, whatever its size or device pixel ratio.
 const FIT = `const s=Math.min(c.width/1200,c.height/675),ox=(c.width-1200*s)/2,oy=(c.height-675*s)/2;`;
 // Waits until the canvas shows the light #F2F2F2 card of examples/yes-no.json at board (70, 70).
-const questionDrawn = page => page.waitForFunction(new Function(`const c=document.querySelector('#board');if(document.querySelector('#content').hidden||!c.width)return false;${FIT}
+const questionDrawn = page => page.waitForFunction(new Function(`const c=document.querySelector('#board');if(!c.width)return false;${FIT}
   const d=c.getContext('2d').getImageData(Math.round(ox+70*s),Math.round(oy+70*s),1,1).data;return d[0]===242&&d[1]===242&&d[2]===242&&d[3]===255;`));
 
 const viewports = [
@@ -225,7 +225,7 @@ test('5. long captions, labels and Japanese board text wrap inside their frames'
     assert.equal((await post('/screen?force=1', screen)).status, 200);
     const page = await open(t, base, options);
     await page.getByRole('button', {name:'いいえ', exact:true}).waitFor();
-    await page.waitForFunction(new Function(`const c=document.querySelector('#board');if(document.querySelector('#content').hidden||!c.width)return false;${FIT}
+    await page.waitForFunction(new Function(`const c=document.querySelector('#board');if(!c.width)return false;${FIT}
       const d=c.getContext('2d').getImageData(Math.round(ox+100*s),Math.round(oy+100*s),Math.round(400*s),Math.round(40*s)).data;
       for(let i=0;i<d.length;i+=4)if(d[i]<128&&d[i+1]<128&&d[i+2]<128)return true;return false;`));
     assertInside(await layoutReport(page), label);

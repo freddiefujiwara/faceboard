@@ -11,17 +11,17 @@ test('real Chromium: face, screen update, click reply, refresh and idle',async t
   t.after(()=>app.close());
   const base='http://127.0.0.1:'+app.server.address().port;
   const post=async(route,data)=>fetch(base+route,{method:'POST',headers:{'Content-Type':'application/json','X-Faceboard':'1'},body:JSON.stringify(data)});
-  const assistant=async(target,state,visuallyHidden=true)=>{
+  const assistant=async(target,state)=>{
     const region=target.getByRole('region',{name:'Assistant'});
     await region.waitFor();
     assert.match(await region.ariaSnapshot(),new RegExp(state));
-    assert.equal(await target.locator('#face').evaluate(e=>e.hidden),false);
+    assert.equal(await region.evaluate(e=>e.hidden),false);
     assert.equal(await target.locator('#face-state').getAttribute('aria-live'),'polite');
     assert.equal(await target.locator('#face-state').textContent(),state);
-    const box=await target.locator('#face').boundingBox();
+    const box=await region.boundingBox();
     assert.ok(box);
-    if(visuallyHidden)assert.ok(box.width<=1&&box.height<=1,'Assistant face should be visually hidden: '+JSON.stringify(box));
-    else assert.ok(box.width>100&&box.height>100,'Assistant face should be visible: '+JSON.stringify(box));
+    assert.ok(box.width<=1&&box.height<=1,'Assistant state must be visually hidden: '+JSON.stringify(box));
+    assert.equal(await target.locator('#face, .avatar, .eyes, .mouth').count(),0,'old face markup must not exist');
   };
   const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
   t.after(()=>browser.close());
@@ -74,7 +74,8 @@ test('real Chromium: face, screen update, click reply, refresh and idle',async t
   await assistant(page,'speaking');
   assert.equal((await post('/screen',{...payload,layout:'split',buttons:[]})).status,200);
   await page.waitForFunction(()=>document.querySelector('#screen').dataset.layout==='split');
-  await assistant(page,'speaking',false);
+  await assistant(page,'speaking');
+  assert.equal(await page.locator('#board').evaluate(b=>Math.round(b.getBoundingClientRect().width)),1280);
   await post('/screen',{faceboard:1,layout:'face'});
   await page.waitForFunction(()=>document.querySelector('#screen').dataset.layout==='face');
   await post('/status',{id:(await (await fetch(base+'/state')).json()).screen.id,face:{state:'thinking'},caption:'確認中…'});
@@ -85,6 +86,6 @@ test('real Chromium: face, screen update, click reply, refresh and idle',async t
   await offline.goto(base);
   await offline.getByRole('status').filter({hasText:'接続が切れました'}).waitFor();
   assert.ok(await offline.locator('#connection').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=40));
-  await assistant(offline,'idle',false);
+  await assistant(offline,'idle');
   assert.deepEqual(errors,[]);
 });
