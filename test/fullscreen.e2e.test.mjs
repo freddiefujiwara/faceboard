@@ -27,7 +27,12 @@ async function start(t) {
   app.server.listen(0, '127.0.0.1'); await once(app.server, 'listening');
   t.after(() => app.close());
   const base = 'http://127.0.0.1:' + app.server.address().port;
-  const post = (route, data) => fetch(base + route, {method:'POST', headers:{'Content-Type':'application/json', 'X-Faceboard':'1'}, body:JSON.stringify(data)});
+  // Every screen these checks send must be accepted, so a rejected fixture fails loudly.
+  const post = async (route, data) => {
+    const response = await fetch(base + route, {method:'POST', headers:{'Content-Type':'application/json', 'X-Faceboard':'1'}, body:JSON.stringify(data)});
+    assert.equal(response.status, 200, route + ' rejected: ' + await response.clone().text());
+    return response;
+  };
   const state = async () => (await fetch(base + '/state')).json();
   return {app, base, post, state};
 }
@@ -66,7 +71,7 @@ const split = {...example, id:'split-check', layout:'split'};
 // A portrait 675x1200 board: a light card and a dark-blue bar near the bottom.
 const portrait = {faceboard:1, id:'portrait-check', layout:'content', face:{state:'speaking', expression:'normal'},
   caption:'縦のボードです', buttons:[{id:'ok', label:'OK'}],
-  board:{schema:1, orientation:'portrait', objects:[
+  board:{schema:1, demo:true, orientation:'portrait', objects:[
     {id:'card', type:'rect', x:40, y:40, w:595, h:1000, color:'#F2F2F2'},
     {id:'bar', type:'rect', x:40, y:1080, w:595, h:80, color:'#1E3A8A'},
     {id:'title', type:'text', x:80, y:100, w:515, h:70, text:'縦向き'},
