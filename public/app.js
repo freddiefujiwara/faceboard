@@ -59,7 +59,6 @@ function drawText(o){
 }
 async function draw(board){
   const generation=++paintGeneration;
-  if(!board)return;
   const images=await Promise.all(board.objects.map(o=>o.type==='image'?new Promise(resolve=>{
     const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=o.src;
   }):null));
