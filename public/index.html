@@ -1,3 +1,30 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>faceboard</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head>
-<body><main id="screen" data-layout="face"><section id="face" aria-label="Assistant" data-state="idle" data-expression="normal"><div class="avatar"><div class="eyes"><i></i><i></i></div><div class="mouth"></div></div><span id="face-state" aria-live="polite">idle</span></section><section id="content" hidden><canvas id="board" aria-label="Board JSON"></canvas></section><p id="caption" aria-live="polite"></p><nav id="buttons" aria-label="回答"></nav></main><p id="connection" role="status">接続中…</p></body></html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>faceboard</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<main id="screen" data-layout="face" data-has-buttons="false">
+  <!-- The single full-viewport surface. Face, caption and Board JSON are
+       drawn here by the renderer (future A2UI); there is no fixed face,
+       caption, or split layout in the DOM. -->
+  <canvas id="board" role="img" aria-label="faceboardの表示" aria-describedby="caption face-state"></canvas>
+  <!-- Controls live in front of the canvas only when needed. The face and
+       caption below are live regions for assistive technology (and keep the
+       current app.js contract); they are not shown as fixed DOM. #content
+       is a compatibility shim for the current app.js, which toggles its
+       hidden attribute; the canvas is no longer inside it. -->
+  <div id="overlay">
+    <section id="face" class="visually-hidden" aria-label="Assistant" data-state="idle" data-expression="normal"><span id="face-state" aria-live="polite">idle</span></section>
+    <section id="content" hidden aria-hidden="true"></section>
+    <p id="caption" class="visually-hidden" aria-live="polite"></p>
+    <nav id="buttons" aria-label="回答"></nav>
+  </div>
+</main>
+<p id="connection" role="status">接続中…</p>
+</body>
+</html>
