@@ -7,7 +7,7 @@ import { MAX_BYTES, idleScreen, normalizeScreen, updateStatus } from './schema.j
 
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 const js='text/javascript; charset=utf-8';
-const assets = new Map([['/',['index.html','text/html; charset=utf-8']], ['/app.js',['app.js',js]], ['/initial-boards.js',['initial-boards.js',js]], ['/style.css',['style.css','text/css; charset=utf-8']],
+const assets = new Map([['/',['index.html','text/html; charset=utf-8']], ['/app.js',['app.js',js]], ['/initial-boards.js',['initial-boards.js',js]], ['/board-adapter.js',['board-adapter.js',js]], ['/style.css',['style.css','text/css; charset=utf-8']],
   ...['animation','geometry','index','renderer','shapes','validation'].map(name=>['/vendor/board-json/'+name+'.mjs',['vendor/board-json/'+name+'.mjs',js]])]);
 const headers = {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
   'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};

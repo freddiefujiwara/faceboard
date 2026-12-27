@@ -57,14 +57,15 @@ test('real Chromium: face, screen update, click reply, refresh and idle',async t
   const start=performance.now();
   assert.equal((await post('/screen',payload)).status,200);
   await page.getByRole('button',{name:'はい',exact:true}).waitFor();
-  await page.waitForFunction(()=>document.querySelector('#board').width===1200);
+  await page.waitForFunction(()=>{const b=document.querySelector('#board');return b.width===Math.round(b.clientWidth*devicePixelRatio);});
   console.log('Local update to visible browser button: '+Math.round(performance.now()-start)+'ms');
   assert.equal(await page.locator('#caption').textContent(),payload.caption);
   await assistant(page,'speaking');
   assert.equal(await page.locator('#screen').getAttribute('data-has-buttons'),'true');
   assert.equal(await page.locator('#board').evaluate(b=>Math.round(b.getBoundingClientRect().width)),1280);
   assert.ok(await page.locator('#caption').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>38));
-  assert.deepEqual(await page.locator('#board').evaluate(c=>Array.from(c.getContext('2d').getImageData(70,70,1,1).data)),[242,242,242,255]);
+  const cardPixel=await page.locator('#board').evaluate(c=>{const scale=Math.min(c.clientWidth/1200,c.clientHeight/675);const x=Math.floor(((c.clientWidth-1200*scale)/2+100*scale)*devicePixelRatio);const y=Math.floor(((c.clientHeight-675*scale)/2+100*scale)*devicePixelRatio);return Array.from(c.getContext('2d').getImageData(x,y,1,1).data);});
+  assert.deepEqual(cardPixel,[242,242,242,255]);
   const wait=fetch(base+'/wait?timeout=5',{headers:{'X-Faceboard':'1'}});
   await page.getByRole('button',{name:'はい',exact:true}).click();
   assert.deepEqual(await (await wait).json(),{screenId:payload.id,buttonId:'yes'});
