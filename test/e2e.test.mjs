@@ -68,6 +68,12 @@ const inked = page => page.locator('#board').evaluate(c => {
   return differ / total;
 });
 const idle = {faceboard:1, layout:'face'};
+// Renderer-agnostic board mapping: the 1200x675 board is fitted and centred in
+// the canvas backing store, whatever its size or device pixel ratio.
+const FIT = `const s=Math.min(c.width/1200,c.height/675),ox=(c.width-1200*s)/2,oy=(c.height-675*s)/2;`;
+// Waits until the canvas shows the light #F2F2F2 card of examples/yes-no.json at board (70, 70).
+const questionDrawn = page => page.waitForFunction(new Function(`const c=document.querySelector('#board');if(document.querySelector('#content').hidden||!c.width)return false;${FIT}
+  const d=c.getContext('2d').getImageData(Math.round(ox+70*s),Math.round(oy+70*s),1,1).data;return d[0]===242&&d[1]===242&&d[2]===242&&d[3]===255;`));
 
 const viewports = [
   {name:'phone portrait 100%', viewport:{width:390, height:844}, deviceScaleFactor:3, isMobile:true, hasTouch:true},
@@ -89,8 +95,7 @@ test('1. phone portrait/landscape and PC, 100% and 200% zoom: initial board and 
     assertInside(await layoutReport(page), name + ' initial');
     assert.equal((await post('/screen?force=1', example)).status, 200);
     await page.getByRole('button', {name:'はい', exact:true}).waitFor();
-    await page.waitForFunction(() => document.querySelector('#board').width === 1200);
-    assert.ok(await inked(page) > 0.05, name + ': question board is blank');
+    await questionDrawn(page);
     assertInside(await layoutReport(page), name + ' question');
     for (const label of ['はい', 'いいえ']) {
       const box = await page.getByRole('button', {name:label, exact:true}).boundingBox();
@@ -220,25 +225,27 @@ test('5. long captions, labels and Japanese board text wrap inside their frames'
     assert.equal((await post('/screen?force=1', screen)).status, 200);
     const page = await open(t, base, options);
     await page.getByRole('button', {name:'いいえ', exact:true}).waitFor();
-    await page.waitForFunction(() => document.querySelector('#board').width === 1200);
+    await page.waitForFunction(new Function(`const c=document.querySelector('#board');if(document.querySelector('#content').hidden||!c.width)return false;${FIT}
+      const d=c.getContext('2d').getImageData(Math.round(ox+100*s),Math.round(oy+100*s),Math.round(400*s),Math.round(40*s)).data;
+      for(let i=0;i<d.length;i+=4)if(d[i]<128&&d[i+1]<128&&d[i+2]<128)return true;return false;`));
     assertInside(await layoutReport(page), label);
     const text = await page.locator('#caption').evaluate(el => ({scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight, overflowY: getComputedStyle(el).overflowY}));
     assert.ok(text.scrollWidth <= text.clientWidth, label + ': caption overflows sideways ' + JSON.stringify(text));
     assert.ok(text.scrollHeight > text.clientHeight && text.overflowY === 'auto', label + ': a 2000-character caption scrolls inside its own box');
     const button = await page.locator('#buttons button').first().evaluate(el => ({scrollWidth: el.scrollWidth, clientWidth: el.clientWidth}));
     assert.ok(button.scrollWidth <= button.clientWidth, label + ': long button label overflows ' + JSON.stringify(button));
-    // Board text: ink only inside x 100..500, and on more than one line.
-    const ink = await page.locator('#board').evaluate(c => {
-      const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-      let outside = 0; const rows = new Set();
+    // Board text (board x 100..500 from y 100, 32px lines): dark ink only inside that frame, on several lines.
+    const ink = await page.locator('#board').evaluate(new Function('c', `${FIT}
+      const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, tol = 2;
+      let outside = 0, top = Infinity, bottom = -Infinity;
       for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
         const i = (y * c.width + x) * 4;
-        if (data[i] < 128 && data[i + 1] < 128 && data[i + 2] < 128) {
-          if (x < 100 || x >= 500 || y < 100) outside++; else rows.add(Math.floor((y - 100) / 40));
+        if (data[i] < 128 && data[i + 1] < 128 && data[i + 2] < 128 && data[i + 3] > 128) {
+          const bx = (x - ox) / s, by = (y - oy) / s;
+          if (bx < 100 - tol || bx >= 500 + tol || by < 100 - tol) outside++; else { top = Math.min(top, by); bottom = Math.max(bottom, by); }
         }
       }
-      return {outside, lines: rows.size};
-    });
+      return {outside, lines: Math.round((bottom - top) / 32)};`));
     assert.equal(ink.outside, 0, label + ': board text is drawn outside its frame');
     assert.ok(ink.lines >= 3, label + ': 200 Japanese characters wrap onto several lines (' + ink.lines + ')');
     assert.deepEqual(page.errors, [], label);
