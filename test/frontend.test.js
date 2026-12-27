@@ -21,9 +21,14 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
     save:()=>{},restore:()=>{},clip:()=>{},rect:(...a)=>calls.push(['clip',...a]),
     measureText:s=>({width:s.length*10}),
     fillText:(...a)=>calls.push(['text',...a]),
-    drawImage:(...a)=>calls.push(['image',...a.slice(1)])
+    drawImage:(...a)=>calls.push(['image',...a.slice(1)]),
+    roundRect:(...a)=>calls.push(['roundRect',...a]),ellipse:(...a)=>calls.push(['ellipse',...a]),
+    closePath:()=>calls.push(['close']),fill:()=>calls.push(['fill']),clearRect:()=>{},setTransform:()=>{},
+    translate:()=>{},rotate:()=>{},scale:()=>{},globalAlpha:1
   };
-  els.board.getContext=()=>ctx;
+  els.board.getContext=()=>ctx;els.board.clientWidth=1200;els.board.clientHeight=675;
+  let rafCallback=null;
+  const raf=cb=>{rafCallback=cb;return 1;};
   let sse;
   class Events {
     constructor(path){assert.equal(path,'/events');this.handlers={};sse=this;}
@@ -35,19 +40,34 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
     set src(src){this.value=src;pendingImages.push(this);}
   }
   let request;
-  const old={document:globalThis.document,EventSource:globalThis.EventSource,Image:globalThis.Image,fetch:globalThis.fetch};
+  const old={document:globalThis.document,EventSource:globalThis.EventSource,Image:globalThis.Image,fetch:globalThis.fetch,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,matchMedia:globalThis.matchMedia};
   Object.assign(globalThis,{
     document:{querySelector:s=>els[s.slice(1)],createElement:tag=>{assert.equal(tag,'button');return new Element();}},
     EventSource:Events,Image:Img,
-    fetch:async (...args)=>request(...args)
+    fetch:async (...args)=>request(...args),requestAnimationFrame:raf,cancelAnimationFrame:()=>{rafCallback=null;},matchMedia:undefined
   });
   t.after(()=>Object.assign(globalThis,old));
   await import('../public/app.js');
   const face={expression:'normal',state:'idle'};
   const base={id:'a',layout:'face',face,caption:'',board:null,buttons:[]};
+  sse.emit('screen',{screen:{...base,face:{expression:'normal',state:'speaking'}},revision:'speaking',pressed:null});
   sse.emit('screen',{screen:base,revision:'idle',pressed:null});
   assert.equal(els.screen.dataset.hasButtons,'false');
-  assert.equal(els.content.hidden,true);
+  assert.equal(els.content.hidden,false);assert.equal(els.face.hidden,true);
+  await flush();
+  assert(calls.some(x=>x[0]==='text'&&x[1]==='待機中'));
+  assert(calls.some(x=>x[0]==='ellipse'));
+  const blink=rafCallback;rafCallback=null;blink(performance.now()+100);
+  assert.ok(rafCallback);
+  globalThis.matchMedia=()=>({matches:true});
+  sse.emit('status',{revision:'idle',face:{expression:'normal',state:'speaking'},caption:''});
+  await flush();
+  assert(calls.some(x=>x[0]==='text'&&x[1]==='発話中'));
+  assert.equal(rafCallback,null);
+  globalThis.matchMedia=()=>({matches:false});
+  sse.emit('status',{revision:'idle',face,caption:''});
+  await flush();assert.ok(rafCallback);
+  const stalePaint=rafCallback;calls.length=0;
   const object=(type,fields={})=>({type,x:1,y:2,w:25,h:10,...fields});
   const drawing={orientation:'portrait',objects:[object('rect',{color:'#112233'}),object('line'),object('text',{text:'abcd\nef'}),object('text'),object('text',{x:670,y:1199,text:'abcd'}),object('text',{x:675,text:'skip'}),object('text',{y:1200,text:'skip'}),object('image',{src:'data:image/png;base64,AAAA'}),object('image',{src:'data:image/png;base64,BBBB'}),object('future')]};
   const screen={...base,layout:'content',board:drawing,caption:'Choose',buttons:[{id:'yes',label:'はい'}]};
@@ -55,6 +75,7 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   sse.emit('screen',snapshot);
   assert.equal(els.content.hidden,false);assert.equal(els.screen.dataset.hasButtons,'true');
   assert.equal(els.buttons.children[0].textContent,'はい');
+  stalePaint(performance.now()+200);
   pendingImages[0].onload();pendingImages[1].onerror();await flush();
   assert.equal(els.board.width,675);assert.equal(els.board.height,1200);
   assert(calls.some(x=>x[0]==='line'));assert(calls.some(x=>x[0]==='image'));
