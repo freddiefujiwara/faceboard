@@ -77,10 +77,10 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   assert.equal(els.buttons.children[0].textContent,'はい');
   stalePaint(performance.now()+200);
   pendingImages[0].onload();pendingImages[1].onerror();await flush();
-  assert.equal(els.board.width,675);assert.equal(els.board.height,1200);
+  assert.equal(els.board.width,1200);assert.equal(els.board.height,675);
   assert(calls.some(x=>x[0]==='line'));assert(calls.some(x=>x[0]==='image'));
   assert.deepEqual(calls.filter(x=>x[0]==='text').map(x=>x[1]),['ab','cd','ef','']);
-  assert(calls.some(x=>x[0]==='clip'&&x[1]===670&&x[2]===1199&&x[3]===5&&x[4]===1));
+  assert(calls.some(x=>x[0]==='roundRect'));assert(calls.some(x=>x[0]==='clip'&&x[1]===0&&x[2]===0&&x[3]===675&&x[4]===1200));
   sse.emit('status',{revision:'stale',face:{expression:'sad',state:'thinking'},caption:'ignore'});
   assert.equal(els.caption.textContent,'Choose');
   sse.emit('status',{revision:'r1',face:{expression:'happy',state:'speaking'},caption:'Speaking'});
@@ -88,7 +88,9 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   const oldButton=els.buttons.children[0];
   sse.onerror();assert.equal(oldButton.disabled,true);oldButton.handlers.click();
   assert.equal(els.connection.dataset.disconnected,'true');assert.match(els.connection.textContent,/接続が切れました/);
+  els.board.clientWidth=0;els.board.clientHeight=0;
   sse.emit('screen',{...snapshot,revision:'r2',screen:{...screen,board:{orientation:'landscape',objects:[]}}});await flush();
+  els.board.clientWidth=1200;els.board.clientHeight=675;
   assert.equal(els.board.width,1200);assert.equal(els.connection.textContent,'');
   assert.equal(els.connection.dataset.disconnected,undefined);
   oldButton.handlers.click(); // old revision cannot submit
