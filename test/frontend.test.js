@@ -40,14 +40,17 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
     set src(src){this.value=src;pendingImages.push(this);}
   }
   let request;
-  const old={document:globalThis.document,EventSource:globalThis.EventSource,Image:globalThis.Image,fetch:globalThis.fetch,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,matchMedia:globalThis.matchMedia};
+  const old={document:globalThis.document,EventSource:globalThis.EventSource,Image:globalThis.Image,fetch:globalThis.fetch,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,matchMedia:globalThis.matchMedia,addEventListener:globalThis.addEventListener};
+  let resizeHandler;
   Object.assign(globalThis,{
     document:{querySelector:s=>els[s.slice(1)],createElement:tag=>{assert.equal(tag,'button');return new Element();}},
     EventSource:Events,Image:Img,
+    addEventListener:(type,fn)=>{assert.equal(type,'resize');resizeHandler=fn;},
     fetch:async (...args)=>request(...args),requestAnimationFrame:raf,cancelAnimationFrame:()=>{rafCallback=null;},matchMedia:undefined
   });
   t.after(()=>Object.assign(globalThis,old));
   await import('../public/app.js');
+  resizeHandler(); // before the first screen there is nothing to repaint
   const face={expression:'normal',state:'idle'};
   const base={id:'a',layout:'face',face,caption:'',board:null,buttons:[]};
   sse.emit('screen',{screen:{...base,face:{expression:'normal',state:'speaking'}},revision:'speaking',pressed:null});
@@ -81,6 +84,11 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   assert(calls.some(x=>x[0]==='line'));assert(calls.some(x=>x[0]==='image'));
   assert.deepEqual(calls.filter(x=>x[0]==='text').map(x=>x[1]),['ab','cd','ef','']);
   assert(calls.some(x=>x[0]==='roundRect'));assert(calls.some(x=>x[0]==='clip'&&x[1]===0&&x[2]===0&&x[3]===675&&x[4]===1200));
+  // A viewport change repaints the same scene at the new Canvas size.
+  els.board.clientWidth=800;els.board.clientHeight=450;resizeHandler();
+  assert.equal(els.board.width,800);assert.equal(els.board.height,450);
+  els.board.clientWidth=1200;els.board.clientHeight=675;resizeHandler();
+  assert.equal(els.board.width,1200);assert.equal(els.board.height,675);
   sse.emit('status',{revision:'stale',face:{expression:'sad',state:'thinking'},caption:'ignore'});
   assert.equal(els.caption.textContent,'Choose');
   sse.emit('status',{revision:'r1',face:{expression:'happy',state:'speaking'},caption:'Speaking'});

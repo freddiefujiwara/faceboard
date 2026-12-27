@@ -9,7 +9,7 @@ const contentEl=document.querySelector('#content');
 const buttonsEl=document.querySelector('#buttons');
 const canvas=document.querySelector('#board');
 const connection=document.querySelector('#connection');
-let current, paintGeneration=0, online=false, inFlight=false, animationFrame=0;
+let current, paintGeneration=0, online=false, inFlight=false, animationFrame=0, repaint=()=>{};
 const preparedInitial=new Map();
 const reducedMotion=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
 const INITIAL_STYLE={background:'#E4EBEF',rectRadius:0,fontFamily:'system-ui, sans-serif',fontWeight:600};
@@ -24,6 +24,11 @@ function paintScene(scene,style,animate,generation){
     renderBoard(canvas,scene,{width:canvas.clientWidth||scene.dimensions.width,height:canvas.clientHeight||scene.dimensions.height,elapsedMs:moving?Math.max(0,now-started):0,style});
     if(moving)animationFrame=requestAnimationFrame(paint);
   };
+  // A viewport change resizes the full-screen Canvas; repaint the same
+  // scene (same generation, elapsed time kept) at the new size instead
+  // of waiting for the next screen event. Caption, buttons, focus and
+  // the unanswered state are DOM state and stay untouched.
+  repaint=()=>{cancelAnimationFrame(animationFrame);paint(performance.now());};
   paint(started);
 }
 async function drawInitial(state){
@@ -74,6 +79,7 @@ async function press(buttonId,screenId,revision){
   }catch{connection.textContent='回答を確認できません。再接続をお待ちください。';}
   finally{inFlight=false;disableButtons();}
 }
+globalThis.addEventListener('resize',()=>repaint());
 const events=new EventSource('/events');
 events.addEventListener('screen',event=>{online=true;delete connection.dataset.disconnected;connection.textContent='';apply(JSON.parse(event.data));});
 events.addEventListener('status',event=>{const value=JSON.parse(event.data);if(current?.revision===value.revision){renderStatus(value.face,value.caption);if(!current.screen.board)drawInitial(value.face.state);}});
