@@ -1,7 +1,8 @@
 # faceboard
 
-A local display surface for an assistant. No runtime dependencies, external
-server, cloud storage or authentication service. Node.js 24+.
+A local display surface for an assistant. No external server, cloud storage or
+authentication service. The only runtime dependency is the Board JSON renderer
+(`board-json`) from npm. Node.js 24+.
 
 ```sh
 npm ci
@@ -44,8 +45,8 @@ Board coordinates and supported primitive shapes follow the upstream spec.
 Unknown shape types are ignored. Plain text wraps at the configured object width
 and is clipped to that width and the canvas. An inline PNG, JPEG or WebP data URL
 can be up to 2,000,000 characters; the HTTP request-body limit is 6,200,000 bytes.
-Initial and user boards are both drawn by the vendored common Board JSON
-renderer; a small adapter preserves the protocol above (including the
+Initial and user boards are both drawn by the common Board JSON renderer from
+the pinned `board-json` npm package; a small adapter preserves the protocol above (including the
 2,000,000-character image limit and the #111111 default color) instead of
 applying the upstream validator's stricter image cap to user boards.
 A fresh screen starts a new interaction. The first valid button press wins;
