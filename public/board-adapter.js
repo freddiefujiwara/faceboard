@@ -1,4 +1,4 @@
-import {boardDimensions} from './vendor/board-json/index.mjs';
+import {boardDimensions} from 'board-json';
 
 const KNOWN_TYPES = new Set(['rect', 'text', 'line', 'image']);
 

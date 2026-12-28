@@ -6,11 +6,15 @@ import { fileURLToPath } from 'node:url';
 import { MAX_BYTES, idleScreen, normalizeScreen, updateStatus } from './schema.js';
 
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
+// The Board JSON renderer comes from the installed board-json package. It is
+// served under the /board-json/ paths the pages import, so the browser
+// still loads everything from this server under its script-src 'self' policy.
+const boardJsonDir = path.dirname(fileURLToPath(import.meta.resolve('board-json')));
 const js='text/javascript; charset=utf-8';
-const assets = new Map([['/',['index.html','text/html; charset=utf-8']], ['/app.js',['app.js',js]], ['/initial-boards.js',['initial-boards.js',js]], ['/board-adapter.js',['board-adapter.js',js]], ['/style.css',['style.css','text/css; charset=utf-8']],
-  ...['animation','geometry','index','renderer','shapes','validation'].map(name=>['/vendor/board-json/'+name+'.mjs',['vendor/board-json/'+name+'.mjs',js]])]);
+const assets = new Map([['/',[path.join(publicDir,'index.html'),'text/html; charset=utf-8']], ['/app.js',[path.join(publicDir,'app.js'),js]], ['/initial-boards.js',[path.join(publicDir,'initial-boards.js'),js]], ['/board-adapter.js',[path.join(publicDir,'board-adapter.js'),js]], ['/style.css',[path.join(publicDir,'style.css'),'text/css; charset=utf-8']],
+  ...['animation','geometry','index','renderer','shapes','validation'].map(name=>['/board-json/'+name+'.mjs',[path.join(boardJsonDir,name+'.mjs'),js]])]);
 const headers = {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
-  'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
+  'Content-Security-Policy':"default-src 'none'; script-src 'self' 'sha256-ThYYeOBGnWrr8VE7awdQFqz/dF2DZ9EYWhVVn3qZSGU='; style-src 'self'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
 const httpError = (status, message) => Object.assign(new Error(message), {status});
 function json(res, status, value) {
   if (res.destroyed || res.writableEnded) return;
@@ -92,7 +96,7 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000}={}) {
       if (req.method === 'GET') {
         if (assets.has(route)) {
           const [file,type] = assets.get(route);
-          const bytes=fs.readFileSync(path.join(publicDir,file));
+          const bytes=fs.readFileSync(file);
           res.writeHead(200,{...headers,'Content-Type':type}); return res.end(bytes);
         }
         if (route === '/health') return json(res,200,{ok:true});

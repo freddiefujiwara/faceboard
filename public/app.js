@@ -1,4 +1,4 @@
-import {prepareBoard,renderBoard} from './vendor/board-json/index.mjs';
+import {prepareBoard,renderBoard} from 'board-json';
 import {prepareUserBoard} from './board-adapter.js';
 import {initialBoardForState} from './initial-boards.js';
 const screenEl=document.querySelector('#screen');

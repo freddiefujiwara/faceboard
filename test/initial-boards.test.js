@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {idleBoard,speakingBoard,initialBoardForState} from '../public/initial-boards.js';
-import {validateBoard} from '../public/vendor/board-json/index.mjs';
+import {validateBoard} from 'board-json';
 
 test('04A1 confirmed idle/speaking boards are valid schema 2 designs',()=>{
   for(const [board,count,state,headline] of [

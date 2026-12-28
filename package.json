@@ -1,6 +1,6 @@
 {
   "name": "faceboard",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Local, real-time display and interaction surface for assistants",
   "type": "module",
   "bin": {
@@ -28,6 +28,9 @@
   "author": "",
   "license": "MIT",
   "private": false,
+  "dependencies": {
+    "board-json": "1.0.1"
+  },
   "devDependencies": {
     "playwright": "1.65.0"
   },
