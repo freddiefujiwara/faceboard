@@ -29,7 +29,8 @@
   "license": "MIT",
   "private": false,
   "dependencies": {
-    "board-json": "1.0.1"
+    "board-json": "1.0.1",
+    "faceboard-ui": "1.0.0"
   },
   "devDependencies": {
     "playwright": "1.65.0"
