@@ -5,6 +5,52 @@ import {readFile} from 'node:fs/promises';
 import {createFaceboard} from '../src/server.js';
 import {chromium} from 'playwright';
 
+test('real Chromium: presentation-only idle hides voice guidance until a control registers',async t=>{
+  const app=createFaceboard();app.server.listen(0,'127.0.0.1');await once(app.server,'listening');t.after(()=>app.close());
+  const base='http://127.0.0.1:'+app.server.address().port;
+  const post=(route,data)=>fetch(base+route,{method:'POST',headers:{'X-Faceboard':'1','Content-Type':'application/json'},body:JSON.stringify(data)});
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1200,height:675},reducedMotion:'reduce'});
+  // Record real canvas text drawn by the production renderer, not DOM labels.
+  await page.addInitScript(()=>{
+    window.drawn=[];
+    const fill=CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText=function(text,...args){if(this.canvas.id==='board')window.drawn.push(String(text));return fill.call(this,text,...args);};
+  });
+  await page.goto(base);await page.waitForFunction(()=>document.querySelector('#connection').textContent==='');
+  await page.waitForFunction(()=>window.drawn.includes('Faceboard'));
+  const drawLog=()=>page.evaluate(()=>window.drawn.join(''));
+  const clear=()=>page.evaluate(()=>window.drawn=[]);
+  const waitBrand=()=>page.waitForFunction(()=>window.drawn.includes('Faceboard'));
+  const guide=/(音量ボタン|マイクボタン|起きたら|Zzz|待機中)/;
+  assert.doesNotMatch(await drawLog(),guide);
+  assert.equal(await page.locator('#persistent-controls button').count(),0);
+  await clear();
+  await post('/overlay',{buttons:[{id:'presentation',label:'Next',enabled:true}]});await waitBrand();
+  assert.doesNotMatch(await drawLog(),guide);
+  await clear();
+  await post('/overlay',{buttons:[{id:'wake',label:'マイク',enabled:false,icon:'microphone'}]});
+  await page.waitForFunction(()=>window.drawn.some(text=>text.includes('Zzz')));
+  assert.match(await drawLog(),guide);
+  await clear();
+  await post('/overlay',{buttons:[{id:'microphone',label:'×',enabled:false}]});
+  await page.waitForFunction(()=>window.drawn.some(text=>text.includes('Zzz')));
+  assert.match(await drawLog(),guide);
+  await clear();
+  await post('/overlay',{buttons:[],caption:'Presentation caption'});await waitBrand();
+  assert.doesNotMatch(await drawLog(),guide);
+  await page.waitForFunction(()=>document.querySelector('#caption').textContent==='Presentation caption');
+  await clear();
+  const example=JSON.parse(await readFile(new URL('../examples/yes-no.json',import.meta.url),'utf8'));
+  await post('/screen',example);await page.getByRole('button',{name:'はい',exact:true}).waitFor();
+  await page.waitForFunction(()=>window.drawn.length>0);
+  const before=await page.locator('#board').evaluate(c=>c.toDataURL());
+  await post('/overlay',{buttons:[{id:'microphone',label:'マイク',enabled:true,icon:'microphone'}]});
+  await page.getByRole('button',{name:'マイク',exact:true}).waitFor();
+  assert.equal(await page.locator('#board').evaluate(c=>c.toDataURL()),before,'custom screen unchanged by capability');
+});
+
+
 test('real Chromium: face, screen update, click reply, refresh and idle',async t=>{
   const app=createFaceboard();
   app.server.listen(0,'127.0.0.1');await once(app.server,'listening');
@@ -280,6 +326,8 @@ test('real Chromium: persistent call mouth moves only during assistant playback'
     return hash;
   };
   await page.waitForFunction(()=>{const c=document.querySelector('#board');return c.width>0&&c.getContext('2d').getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data[3]===255;});
+  assert.equal((await post('/overlay',{buttons:[{id:'microphone',label:'マイク',enabled:true,icon:'microphone'}]})).status,200);
+  await page.getByRole('button',{name:'マイク',exact:true}).waitFor();
   const sleeping=await page.evaluate(sample);
   await page.waitForFunction(sample,{previous:sleeping,mode:'different'});
   assert.equal((await post('/overlay',{buttons:[{id:'microphone',label:'×',enabled:false}],avatar:null})).status,200);

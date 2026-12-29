@@ -38,6 +38,12 @@ drawn even before the server connection is ready. The face design lives in
 `faceboard-ui`, not in the Faceboard source. Captions and answer
 buttons remain separate HTML overlays.
 
+
+A display without a voice control shows the Faceboard name and a still face.
+The wake guide appears only when an overlay button registers voice control
+(`icon: "microphone"` or `id: "microphone"`). Disabled or active-call controls
+count as registered. Removing the control hides the guide again.
+
 The legacy layout values (`face`, `content`, `split`) are still accepted.
 They no longer change the drawing area. The old HTML face and fixed split
 view are gone. To show a face and other content side by side, send one

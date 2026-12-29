@@ -39,7 +39,11 @@ const FACE_ONLY_IDS=new Set(['background','surface','halo','shadow','face','left
 const callBoard=initialBoardForState('speaking',true);
 // The sleeping face can have its own subtle mouth animation. Keep the
 // listening-in-call mouth still even when that idle design is animated.
-const {animation:idleMouthAnimation,...closedMouth}=initialBoardForState('idle',true).objects.find(item=>item.id==='mouth');
+const idleBoard=initialBoardForState('idle',true);
+const {animation:idleMouthAnimation,...closedMouth}=idleBoard.objects.find(item=>item.id==='mouth');
+// A display without a registered voice control needs no wake instructions.
+const presentationBoard={...idleBoard,objects:idleBoard.objects.filter(item=>FACE_ONLY_IDS.has(item.id)||item.id==='brand').map(item=>item.id==='mouth'?closedMouth:item)};
+const hasVoiceControl=()=>overlayReady&&overlay.buttons.some(button=>button.icon==='microphone'||button.id==='microphone');
 const listeningBoard={...callBoard,objects:callBoard.objects.map(item=>item.id==='mouth'?closedMouth:item)};
 const isListeningCall=({buttons,avatar})=>!avatar&&buttons.some(button=>button.id==='microphone'&&button.label==='×');
 async function drawInitial(state){
@@ -50,7 +54,8 @@ async function drawInitial(state){
   // Filtering here also covers faceboard-ui versions without the
   // connected argument.
   const selected=online&&state==='speaking'&&isListeningCall(overlay)?listeningBoard:initialBoardForState(state,online);
-  const board=online||state!=='idle'?selected:{...selected,objects:selected.objects.filter(object=>FACE_ONLY_IDS.has(object.id))};
+  const board=online&&state!=='speaking'&&!hasVoiceControl()?presentationBoard:
+    online||state!=='idle'?selected:{...selected,objects:selected.objects.filter(object=>FACE_ONLY_IDS.has(object.id))};
   if(!preparedInitial.has(board))preparedInitial.set(board,await prepareBoard(board));
   if(generation!==paintGeneration)return;
   const scene=preparedInitial.get(board);
