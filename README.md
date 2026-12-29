@@ -60,7 +60,7 @@ For an icon-only microphone, use `{id:"microphone",label:"マイク",enabled:tru
 - `GET /overlay` returns `{caption,buttons,avatar,revision}`.
 - `POST /overlay` updates only the supplied fields. Set `caption` to a string
   (up to 2,000 characters) to show it on every screen. Set it to `""` to hide
-  the caption, or `null` to use the current screen caption. Send cumulative text or short phrases. The overlay shows the latest short phrase (up to 24 Unicode characters), not a scrolling transcript. The complete current value remains in GET /overlay.
+  the caption, or `null` to use the current screen caption. Send cumulative text or short phrases. The overlay shows the latest short phrase (up to 24 Unicode characters), not a scrolling transcript, in a fixed-width left-aligned box with large type above the bottom edge, so phrase-length changes do not sway it left or right; re-sending the same caption does not redraw it. The complete current value remains in GET /overlay.
 - Set `avatar` to a Board JSON v1 or v2 board to show a small drawing in
   the lower-left corner. It uses a transparent canvas and supports Board
   JSON animations. Set it to `null` to hide it. Faceboard has no default

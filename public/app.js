@@ -53,13 +53,20 @@ function disableButtons() {
 }
 // Present streamed, cumulative captions as short, discrete phrases.
 function recentPhrase(text){
-  const phrase=text.trim().match(/[^。！？!?\n]+[。！？!?]*|[。！？!?]+/gu)?.at(-1)??'';
-  const chars=Array.from(phrase.trim());
+  let phrase=(text.trim().match(/[^。！？!?\n]+[。！？!?]*|[。！？!?]+/gu)?.at(-1)??'').trim();
+  // A verbatim repeat (わかりわかり) is one phrase, not two.
+  const half=phrase.length/2;
+  if(Number.isInteger(half)&&half>0&&phrase.slice(0,half)===phrase.slice(half))phrase=phrase.slice(0,half);
+  const chars=Array.from(phrase);
   return chars.slice(Math.max(0,Math.ceil(chars.length/24)-1)*24).join('');
 }
 function renderCaption(){
-  captionEl.dataset.live=String(overlay.caption!==null);
-  captionEl.textContent=overlay.caption===null?screenCaption:recentPhrase(overlay.caption);
+  const live=String(overlay.caption!==null);
+  const text=overlay.caption===null?screenCaption:recentPhrase(overlay.caption);
+  // Rewriting the same caption on every overlay/status event made
+  // it blink and sway (ピロピロ); touch the DOM only on change.
+  if(captionEl.dataset.live!==live)captionEl.dataset.live=live;
+  if(captionEl.textContent!==text)captionEl.textContent=text;
 }
 function renderStatus(face,caption) {
   stateEl.textContent=face.state;screenCaption=caption;renderCaption();
