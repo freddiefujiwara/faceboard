@@ -1,6 +1,6 @@
 {
   "name": "faceboard",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Local, real-time display and interaction surface for assistants",
   "type": "module",
   "bin": {
@@ -30,7 +30,7 @@
   "private": false,
   "dependencies": {
     "board-json": "1.0.1",
-    "faceboard-ui": "^1.0.1"
+    "faceboard-ui": "^1.0.2"
   },
   "devDependencies": {
     "playwright": "1.65.0"
