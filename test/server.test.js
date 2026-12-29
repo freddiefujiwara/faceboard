@@ -132,7 +132,9 @@ test('health, asset routing, same-origin requests and malformed bodies',async t=
   // Live captions: fixed-width left-aligned box, large type, so
   // phrase-length changes cannot sway them left/right (ピロピロ).
   const css=await(await get('/style.css')).text();
-  assert.match(css,/#caption\[data-live=true\]\{position:absolute;left:50%;transform:translateX\(-50%\);bottom:max\(88px,12vh\);width:min\(92vw,1100px\);text-align:left;font-size:clamp\(28px,3\.5vw,44px\)/);
+  const liveCaption=css.match(/#caption\[data-live=true\]\{([^}]+)\}/)[1];
+  assert.match(liveCaption,/position:absolute;left:50%;transform:translateX\(-50%\);bottom:max\(12px,env\(safe-area-inset-bottom\)\)/);
+  assert.match(liveCaption,/line-height:1\.35;color:#111;max-height:3\.4em;overflow:hidden/);
   assert.equal((await get('/no-such-route')).status,404);
   assert.equal((await post('/no-such-route',{})).status,404);
   assert.equal((await post('/screen',example,{'Sec-Fetch-Site':'cross-site'})).status,403);
