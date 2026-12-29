@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {idleBoard} from 'faceboard-ui';
 class Element {
   constructor(){this.dataset={};this.children=[];this.textContent='';this.disabled=false;this.hidden=false;this.handlers={};this.classes=new Set();this.classList={toggle:(name,force)=>force?this.classes.add(name):this.classes.delete(name),contains:name=>this.classes.has(name)};}
   querySelectorAll(){return this.children;}
@@ -38,8 +39,10 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
     emit(type,data){this.handlers[type]({data:JSON.stringify(data)});}
   }
   const pendingImages=[];
+  const idleImages=new Set(idleBoard.objects.filter(o=>o.type==='image').map(o=>o.src));
   class Img {
-    set src(src){this.value=src;pendingImages.push(this);}
+    set src(src){this.value=src;if(!idleImages.has(src))pendingImages.push(this);}
+    async decode(){assert(idleImages.has(this.value),'only validated built-in images use decode');}
   }
   let request;
   const old={document:globalThis.document,EventSource:globalThis.EventSource,Image:globalThis.Image,fetch:globalThis.fetch,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,matchMedia:globalThis.matchMedia,addEventListener:globalThis.addEventListener};
@@ -65,19 +68,24 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   sse.emit('screen',{screen:base,revision:'idle',pressed:null});
   assert.equal(els.screen.dataset.hasButtons,'false');
   await flush();
-  assert(calls.some(x=>x[0]==='text'&&x[1]==='待機中'));
+  assert(calls.some(x=>x[0]==='text'&&x[1]==='Zzz'));
+  assert(calls.some(x=>x[0]==='image'),'idle arrows render');
+  assert(!calls.some(x=>x[0]==='text'&&x[1]==='待機中'));
   assert(calls.some(x=>x[0]==='ellipse'));
-  const blink=rafCallback;rafCallback=null;blink(performance.now()+100);
+  const sleeping=rafCallback;rafCallback=null;sleeping(performance.now()+100);
   assert.ok(rafCallback);
   globalThis.matchMedia=()=>({matches:true});
+  calls.length=0;
   sse.emit('status',{revision:'idle',face:{expression:'normal',state:'speaking'},caption:''});
   await flush();
-  assert(calls.some(x=>x[0]==='text'&&x[1]==='お話ししています'));
+  assert(calls.some(x=>x[0]==='text'&&x[1]==='Faceboard'));
+  assert(!calls.some(x=>x[0]==='text'&&['Zzz','お話ししています'].includes(x[1])));
   assert.equal(rafCallback,null);
   calls.length=0;
   sse.emit('overlay',{caption:'字幕',buttons:[{id:'microphone',label:'マイク',enabled:false,icon:'microphone'}],revision:'speaking-overlay'});
   await flush();
-  assert(calls.some(x=>x[0]==='text'&&x[1]==='お話ししています'),'overlay caption updates must not revert speaking to face-only idle');
+  assert(calls.some(x=>x[0]==='text'&&x[1]==='Faceboard'),'overlay caption updates must not revert speaking to face-only idle');
+  assert(!calls.some(x=>x[0]==='text'&&x[1]==='Zzz'));
   const callButtons=[{id:'microphone',label:'×',enabled:true}];
   sse.emit('overlay',{caption:null,buttons:callButtons,avatar:null,revision:'call-listening'});
   await flush();
@@ -91,7 +99,9 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   assert.equal(els['mini-board'].hidden,true);
   calls.length=0;
   sse.onerror();await flush();
-  assert(calls.some(x=>x[0]==='text'&&x[1]==='お話ししています'),'face-only is only for disconnected idle, not speaking');
+  assert(!calls.some(x=>x[0]==='text'),'disconnected board omits screen text even after speaking');
+  assert(calls.some(x=>x[0]==='ellipse'));
+  assert.equal(els['face-state'].textContent,'speaking');
   sse.emit('overlay',{caption:null,buttons:[],revision:'speaking-overlay-2'});
   sse.emit('screen',{screen:base,revision:'idle',pressed:null});await flush();
   globalThis.matchMedia=()=>({matches:false});
