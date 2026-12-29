@@ -150,15 +150,21 @@ test('real Chromium: persistent controls and caption survive all board changes i
     await page.setViewportSize({width,height});
     const a=await mini.boundingBox(),c=await page.locator('#caption').boundingBox(),b=await control.boundingBox();
     assert.ok(a.x>=0&&a.x<=16&&height-a.y-a.height<=16);
-    assert.ok(a.x+a.width<=c.x&&c.x+c.width<=b.x,'three zones do not overlap');
+    // Live caption: fixed-width left-aligned box above the bottom
+    // controls; its left edge must not sway with phrase length.
+    assert.ok(Math.abs(c.width-Math.min(width*0.92,1100))<2,'caption box width is fixed');
+    assert.ok(c.y+c.height<=height-80,'caption stays above the bottom edge');
+    assert.equal(await page.locator('#caption').evaluate(e=>getComputedStyle(e).textAlign),'left');
     assert.ok(await yes.isEnabled());
     const latest='新しいフレーズです';
     await post('/overlay',{caption:'とても長い字幕の古い文。'.repeat(30)+latest});
     await page.getByText(latest,{exact:true}).waitFor();
     const captionBox=await page.locator('#caption').evaluate(e=>({h:e.clientHeight,scroll:e.scrollHeight,overflow:getComputedStyle(e).overflow,font:parseFloat(getComputedStyle(e).fontSize)}));
-    assert.ok(captionBox.font<=22&&captionBox.scroll<=captionBox.h&&captionBox.overflow==='hidden');
+    assert.ok(captionBox.font>=28&&captionBox.scroll<=captionBox.h&&captionBox.overflow==='hidden');
     await post('/overlay',{caption:'New text'});
     await page.getByText('New text',{exact:true}).waitFor();
+    const after=await page.locator('#caption').boundingBox();
+    assert.ok(Math.abs(after.x-c.x)<1&&Math.abs(after.width-c.width)<1,'caption does not sway left/right');
   }
   // Reduced-motion clients receive the same avatar without animation.
   const reduced=await browser.newPage({reducedMotion:'reduce'});
