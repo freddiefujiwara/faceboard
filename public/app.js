@@ -102,7 +102,13 @@ function applyOverlay(next) {
       const b=document.createElement('button');b.type='button';b.dataset.controlId=item.id;
       if(item.icon==='microphone'){
         b.dataset.icon=item.icon;b.ariaLabel=item.label;
-      }else b.textContent=item.label;
+      }else{
+        b.textContent=item.label;
+        // The in-call × button (faceboard-muse) is a text label,
+        // because the overlay schema only knows the microphone
+        // icon; mark it so it can be drawn as large as the mic.
+        if(item.label==='×')b.dataset.icon='close';
+      }
       b.addEventListener('click',()=>pressControl(item.id,next.revision));controlsEl.append(b);
     }
   }

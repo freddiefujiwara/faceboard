@@ -27,7 +27,8 @@ body{margin:0;overflow:hidden;overscroll-behavior:none}
 #persistent-controls{display:flex;align-self:stretch;justify-content:space-between;flex-wrap:wrap;gap:6px;width:100%;max-width:100%;margin-bottom:-6px;pointer-events:none}
 #persistent-controls:empty{display:none}
 #persistent-controls button{min-height:88px;min-width:88px;padding:6px 10px;font-size:clamp(20px,3vw,32px);max-width:100%;overflow-wrap:anywhere}
-#persistent-controls button[data-icon=microphone]{width:88px;height:88px;margin-inline-start:auto;padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid currentColor}
+#persistent-controls button[data-icon=microphone],#persistent-controls button[data-icon=close]{width:88px;height:88px;margin-inline-start:auto;padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid currentColor}
+#persistent-controls button[data-icon=close]{font-size:44px;line-height:1}
 #persistent-controls button[data-icon=microphone]::before{content:"";width:44px;height:44px;background:currentColor;mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='2' width='6' height='12' rx='3'/%3E%3Cpath d='M5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-4 0h8'/%3E%3C/svg%3E") center / contain no-repeat}
 button{pointer-events:auto;border-radius:12px;background:#f2f2f2;color:#111;border:2px solid #222;padding:14px 26px;font:inherit;font-size:clamp(18px,3vw,28px);font-weight:600;cursor:pointer;min-height:52px;touch-action:manipulation}
 button:disabled{opacity:.5;cursor:default}

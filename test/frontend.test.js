@@ -182,6 +182,9 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   controls.children[0].handlers.click();
   sse.emit('overlay',{caption:'New',buttons:overlayButtons,revision:'o4'});
   finishControl({ok:true});await flush();assert.equal(controls.children[0].disabled,false);
+  sse.emit('overlay',{caption:null,buttons:[{id:'x',label:'×',enabled:true}],revision:'o4b'});
+  assert.equal(controls.children[0].textContent,'×');
+  assert.equal(controls.children[0].dataset.icon,'close');
   sse.emit('overlay',{caption:null,buttons:[],revision:'o5'});
   assert.equal(controls.children.length,0);
   const mini=els['mini-board'];
