@@ -53,7 +53,10 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   await import('../public/app.js');
   resizeHandler(); // initial Canvas already exists
   await flush();
-  assert(calls.some(x=>x[0]==='text'&&x[1]==='待機中'),'the initial board must render before any SSE screen');
+  assert(calls.some(x=>x[0]==='ellipse'),'the face must render before any SSE screen');
+  assert(!calls.some(x=>x[0]==='text'),'disconnected: face only, no wording or arrows');
+  sse.onerror();await flush();
+  assert(!calls.some(x=>x[0]==='text'),'still disconnected: face only');
   calls.length=0;
   const face={expression:'normal',state:'idle'};
   const base={id:'a',layout:'face',face,caption:'',board:null,buttons:[]};
@@ -68,8 +71,17 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   globalThis.matchMedia=()=>({matches:true});
   sse.emit('status',{revision:'idle',face:{expression:'normal',state:'speaking'},caption:''});
   await flush();
-  assert(calls.some(x=>x[0]==='text'&&x[1]==='発話中'));
+  assert(calls.some(x=>x[0]==='text'&&x[1]==='お話ししています'));
   assert.equal(rafCallback,null);
+  calls.length=0;
+  sse.emit('overlay',{caption:'字幕',buttons:[{id:'microphone',label:'マイク',enabled:false,icon:'microphone'}],revision:'speaking-overlay'});
+  await flush();
+  assert(calls.some(x=>x[0]==='text'&&x[1]==='お話ししています'),'overlay caption updates must not revert speaking to face-only idle');
+  calls.length=0;
+  sse.onerror();await flush();
+  assert(calls.some(x=>x[0]==='text'&&x[1]==='お話ししています'),'face-only is only for disconnected idle, not speaking');
+  sse.emit('overlay',{caption:null,buttons:[],revision:'speaking-overlay-2'});
+  sse.emit('screen',{screen:base,revision:'idle',pressed:null});await flush();
   globalThis.matchMedia=()=>({matches:false});
   sse.emit('status',{revision:'idle',face,caption:''});
   await flush();assert.ok(rafCallback);
@@ -182,6 +194,9 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   controls.children[0].handlers.click();
   sse.emit('overlay',{caption:'New',buttons:overlayButtons,revision:'o4'});
   finishControl({ok:true});await flush();assert.equal(controls.children[0].disabled,false);
+  sse.emit('overlay',{caption:null,buttons:[{id:'x',label:'×',enabled:true}],revision:'o4b'});
+  assert.equal(controls.children[0].textContent,'×');
+  assert.equal(controls.children[0].dataset.icon,'close');
   sse.emit('overlay',{caption:null,buttons:[],revision:'o5'});
   assert.equal(controls.children.length,0);
   const mini=els['mini-board'];

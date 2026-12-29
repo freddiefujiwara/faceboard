@@ -130,17 +130,27 @@ test('real Chromium: persistent controls and caption survive all board changes i
   for(const [width,height] of [[1280,720],[390,844],[844,390]]){
     await page.setViewportSize({width,height});
     const box=await control.boundingBox(),answer=await yes.boundingBox();
-    assert.equal(box.width,44);assert.equal(box.height,44);
-    assert.ok(width-box.x-box.width<=16&&height-box.y-box.height<=16);
+    assert.equal(box.width,88);assert.equal(box.height,88);
+    assert.ok(width-box.x-box.width<=16&&height-box.y-box.height===6,'controls sit slightly lower, clear of the board');
     assert.ok(box.y>=answer.y+answer.height,'controls do not overlap answers');
     assert.equal(await page.locator('#caption').textContent(),'New text');
   }
+  // The in-call × button is the same 88px circle, glyph 44px.
+  await post('/overlay',{buttons:[{id:'talk',label:'×',enabled:true}]});
+  const cross=page.getByRole('button',{name:'×',exact:true});
+  await cross.waitFor();
+  assert.equal(await cross.getAttribute('data-icon'),'close');
+  const crossBox=await cross.boundingBox();
+  assert.equal(crossBox.width,88);assert.equal(crossBox.height,88);
+  assert.equal(await cross.evaluate(e=>getComputedStyle(e).fontSize),'44px');
+  const restored=await(await post('/overlay',{buttons})).json();
+  await control.waitFor();
   // A generic animated mini-board occupies only the lower-left overlay.
   const avatar={schema:2,demo:true,orientation:'landscape',objects:[{id:'shape',type:'ellipse',x:350,y:90,w:500,h:500,color:'#112233',animation:{durationMs:1000,iterations:'infinite',keyframes:[{t:0,scaleY:1},{t:500,scaleY:0.2},{t:1000,scaleY:1}]}}]};
   const mainShot=await page.locator('#board').evaluate(c=>c.toDataURL());
   const mini=page.locator('#mini-board');
   const shown=await(await post('/overlay',{avatar})).json();
-  assert.equal(shown.revision,next.revision);
+  assert.equal(shown.revision,restored.revision);
   await mini.waitFor({state:'visible'});
   await page.waitForFunction(()=>{const c=document.querySelector('#mini-board');return c.getContext('2d').getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data[3]>0;});
   const miniShot=await mini.evaluate(c=>c.toDataURL());
