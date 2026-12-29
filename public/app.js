@@ -9,7 +9,7 @@ const controlsEl=document.querySelector('#persistent-controls');
 const miniCanvas=document.querySelector('#mini-board');
 const canvas=document.querySelector('#board');
 const connection=document.querySelector('#connection');
-let current, paintGeneration=0, online=false, inFlight=false, animationFrame=0, repaint=()=>{};
+let current, currentFaceState='idle', paintGeneration=0, online=false, inFlight=false, animationFrame=0, repaint=()=>{};
 let overlay={caption:null,buttons:[],avatar:null,revision:null}, overlayReady=false, overlayInFlight=false, screenCaption='';
 let miniGeneration=0,miniFrame=0,repaintMini=()=>{};
 const preparedInitial=new Map();
@@ -42,7 +42,7 @@ async function drawInitial(state){
   // Filtering here also covers faceboard-ui versions without the
   // connected argument.
   const selected=initialBoardForState(state,online);
-  const board=online?selected:{...selected,objects:selected.objects.filter(object=>FACE_ONLY_IDS.has(object.id))};
+  const board=online||state!=='idle'?selected:{...selected,objects:selected.objects.filter(object=>FACE_ONLY_IDS.has(object.id))};
   if(!preparedInitial.has(board))preparedInitial.set(board,await prepareBoard(board));
   if(generation!==paintGeneration)return;
   paintScene(preparedInitial.get(board),INITIAL_STYLE,true,generation);
@@ -68,7 +68,7 @@ function renderCaption(){
   captionEl.textContent=overlay.caption===null?screenCaption:recentPhrase(overlay.caption);
 }
 function renderStatus(face,caption) {
-  stateEl.textContent=face.state;screenCaption=caption;renderCaption();
+  currentFaceState=face.state;stateEl.textContent=face.state;screenCaption=caption;renderCaption();
 }
 async function drawMini(board){
   const generation=++miniGeneration;
@@ -94,7 +94,7 @@ function applyOverlay(next) {
   const changed=overlay.revision!==next.revision;
   const avatar=next.avatar??null;
   const avatarChanged=JSON.stringify(overlay.avatar)!==JSON.stringify(avatar);
-  overlay={...next,avatar};overlayReady=true;renderCaption();
+  overlay={...next,avatar};overlayReady=true;renderCaption();if(current&&!current.screen.board)drawInitial(currentFaceState);
   if(avatarChanged)drawMini(avatar);
   if(changed){
     controlsEl.replaceChildren();
@@ -149,4 +149,4 @@ events.addEventListener('screen',event=>{online=true;delete connection.dataset.d
 events.addEventListener('overlay',event=>applyOverlay(JSON.parse(event.data)));
 events.addEventListener('status',event=>{const value=JSON.parse(event.data);if(current?.revision===value.revision){renderStatus(value.face,value.caption);if(!current.screen.board)drawInitial(value.face.state);}});
 events.addEventListener('pressed',event=>{const value=JSON.parse(event.data);if(current?.revision===value.revision){current.pressed=value.pressed;disableButtons();}});
-events.onerror=()=>{online=false;overlayReady=false;connection.dataset.disconnected='true';connection.textContent='接続が切れました。再接続中…';disableButtons();disableControls();drawInitial(current?.screen.face.state??'idle');};
+events.onerror=()=>{online=false;overlayReady=false;connection.dataset.disconnected='true';connection.textContent='接続が切れました。再接続中…';disableButtons();disableControls();drawInitial(currentFaceState);};
