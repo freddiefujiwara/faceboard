@@ -12,11 +12,13 @@ body{margin:0;overflow:hidden;overscroll-behavior:none}
    pointer; only the buttons do, so the Canvas stays reachable. */
 #overlay{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));pointer-events:none}
 #caption{margin:0;text-align:center;font-size:clamp(18px,3vw,34px);white-space:pre-wrap;overflow-wrap:anywhere;max-width:min(100%,1100px);max-height:20vh;overflow:auto}
-/* Live captions sit in a fixed-width, left-aligned box above the
-   bottom edge: centered shrink-wrapped text swayed left/right
-   (ピロピロ) whenever the phrase length or the avatar mini-board
-   changed the grid column. Fixed box + left align = no sway. */
-#caption[data-live=true]{position:absolute;left:50%;transform:translateX(-50%);bottom:max(88px,12vh);width:min(92vw,1100px);text-align:left;font-size:clamp(28px,3.5vw,44px);font-weight:650;line-height:1.35;color:#111;max-height:2.7em;overflow:hidden;white-space:normal;overflow-wrap:anywhere}
+/* Anchor live captions in the lower margin. Reserve equal side space
+   for the avatar and 88px microphone/close controls so the text never
+   sways horizontally. The height includes both lines AND padding. */
+#caption[data-live=true]{--caption-side:calc(clamp(90px,15vw,160px) + 24px);position:absolute;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));width:min(92vw,1100px,calc(100% - 2 * var(--caption-side)));text-align:left;font-size:clamp(24px,3vw,34px);font-weight:650;line-height:1.35;color:#111;max-height:3.4em;overflow:hidden;white-space:normal;overflow-wrap:anywhere}
+/* On small portrait displays the side controls leave too little space
+   for a two-line caption. Use the full width just above those controls. */
+@media(max-width:599px){#caption[data-live=true]{bottom:max(106px,calc(env(safe-area-inset-bottom) + 106px));width:min(92vw,1100px);font-size:clamp(18px,5.5vw,24px)}}
 #caption:empty{display:none}
 #caption:not(:empty){background:rgb(255 255 255/.97);padding:.35em .8em;border-radius:12px;box-shadow:0 .2rem 1rem #0002}
 #buttons{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;max-width:100%;pointer-events:none}
