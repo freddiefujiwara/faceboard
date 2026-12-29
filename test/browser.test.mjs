@@ -230,6 +230,13 @@ test('real Chromium: persistent call mouth moves only during assistant playback'
   const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:1280,height:720}});
+  // Exercise the new idle-mouth animation even when the lockfile still
+  // uses the earlier Faceboard UI release.
+  await page.route('**/faceboard-ui/initial-boards.mjs',async route=>{
+    const response=await route.fetch();
+    const body=await response.text();
+    await route.fulfill({response,body:body+`\nidleBoard.objects.find(o=>o.id==='mouth').animation={durationMs:1200,iterations:'infinite',keyframes:[{t:0,scaleY:0.8},{t:600,scaleY:1.05},{t:1200,scaleY:0.8}]};\n`});
+  });
   await page.goto(base);
   await page.waitForFunction(()=>document.querySelector('#connection').textContent==='');
   const id=(await(await fetch(base+'/state')).json()).screen.id;
@@ -243,22 +250,24 @@ test('real Chromium: persistent call mouth moves only during assistant playback'
     return hash;
   };
   await page.waitForFunction(()=>{const c=document.querySelector('#board');return c.width>0&&c.getContext('2d').getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data[3]===255;});
-  const idle=await page.evaluate(sample);
+  const sleeping=await page.evaluate(sample);
+  await page.waitForFunction(sample,{previous:sleeping,mode:'different'});
   assert.equal((await post('/overlay',{buttons:[{id:'microphone',label:'×',enabled:false}],avatar:null})).status,200);
   await page.getByRole('button',{name:'×',exact:true}).waitFor();
   assert.equal((await post('/status',{id,face:{state:'speaking'},caption:'通話中'})).status,200);
   await page.waitForFunction(()=>document.querySelector('#face-state').textContent==='speaking');
-  await page.waitForFunction(sample,{previous:idle,mode:'same'});
+  await page.waitForTimeout(300);
+  const closed=await page.evaluate(sample);
   await page.waitForTimeout(650);
-  assert.equal(await page.evaluate(sample),idle,'closed mouth while connecting/listening');
+  assert.equal(await page.evaluate(sample),closed,'closed mouth while connecting/listening');
   const avatar={schema:2,demo:true,orientation:'landscape',objects:[{id:'shape',type:'ellipse',x:350,y:90,w:500,h:500,color:'#112233'}]};
   assert.equal((await post('/overlay',{avatar})).status,200);
-  await page.waitForFunction(sample,{previous:idle,mode:'different'});
+  await page.waitForFunction(sample,{previous:closed,mode:'different'});
   const moving=await page.evaluate(sample);
   await page.waitForFunction(sample,{previous:moving,mode:'different'});
   assert.equal((await post('/overlay',{avatar:null})).status,200);
-  await page.waitForFunction(sample,{previous:idle,mode:'same'});
+  await page.waitForFunction(sample,{previous:closed,mode:'same'});
   await page.waitForTimeout(650);
-  assert.equal(await page.evaluate(sample),idle,'closed mouth after playback stops');
+  assert.equal(await page.evaluate(sample),closed,'closed mouth after playback stops');
   assert.equal(await page.locator('#face-state').textContent(),'speaking','call remains connected');
 });
