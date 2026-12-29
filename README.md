@@ -50,6 +50,45 @@ Initial and user boards are both drawn by the common Board JSON renderer from
 the pinned `board-json` npm package; a small adapter preserves the protocol above (including the
 2,000,000-character image limit and the #111111 default color) instead of
 applying the upstream validator's stricter image cap to user boards.
+## Persistent controls and captions
+
+An adapter can keep controls and a caption on every screen. Faceboard does
+not add voice controls by itself. Each button has a text label and a unique
+ID. Use short labels so the controls fit in the lower-right corner.
+
+- `GET /overlay` returns `{caption,buttons,avatar,revision}`.
+- `POST /overlay` updates only the supplied fields. Set `caption` to a string
+  (up to 2,000 characters) to show it on every screen. Set it to `""` to hide
+  the caption, or `null` to use the current screen caption.
+- Set `avatar` to a Board JSON v1 or v2 board to show a small drawing in
+  the lower-left corner. It uses a transparent canvas and supports Board
+  JSON animations. Set it to `null` to hide it. Faceboard has no default
+  avatar drawing.
+- Set `buttons` to an array of up to six `{id,label,enabled}` objects. Use
+  unique IDs of 1–40 letters, digits, underscores or hyphens. Labels are
+  1–120 characters. Set `enabled` to true or false. Use `[]` to remove all
+  persistent controls.
+- `POST /overlay/press` takes `{id,revision}`. A valid press disables that
+  button and changes the revision. A stale revision or disabled button is
+  rejected. A button press does not change the board or the answer buttons.
+- `GET /overlay/wait?timeout=30` returns one action as `{id}`, or
+  `{reason:"timeout"}`. Each action is delivered once in order. There are at
+  most 16 waiters and six pending actions. A new `buttons` update clears
+  any undelivered actions, even if the new buttons are the same. An adapter
+  can re-enable a button after it handles the action. A caption or avatar update
+  does not change the control revision or the pending actions.
+- Use the same `X-Faceboard: 1` header for writes and waits. Writes also need
+  JSON content type. The `overlay` SSE event sends the full snapshot on
+  connection and after each update.
+
+Persistent controls and captions survive screen changes and browser
+reconnections. A server restart resets them and clears pending actions.
+Adapters must restore their controls after a restart. The old screen-specific
+caption and answer API still works. Actions delivered to an adapter cannot
+be canceled by Faceboard.
+
+## Screen interactions
+
 A fresh screen starts a new interaction. The first valid button press wins;
 `wait` receives its ID once, even when the user presses before waiting.
 Stale presses are rejected. A screen with unanswered buttons, or a buffered

@@ -33,6 +33,7 @@ test('server pushes initial screens, status and button results over SSE',async t
   const {base,post,get}=await setup(t);
   const stream=await sse(base);t.after(stream.close);
   assert.equal((await stream.next())[1].screen.layout,'face');
+  assert.deepEqual(await stream.next(),['overlay',await (await get('/overlay')).json()]);
   const published=await (await post('/screen',example)).json();
   assert.deepEqual(await stream.next(),['screen',published]);
   const status=await post('/status',{id:example.id,face:{state:'listening'},caption:'選択してください'});
@@ -212,4 +213,157 @@ test('premature send disconnect leaves state unchanged; close is idempotent',asy
   await new Promise(r=>setTimeout(r,20));
   assert.equal((await(await get('/state')).json()).screen.layout,'face');
   const first=app.close();assert.equal(app.close(),first);await first;
+});
+
+test('persistent overlay is independent of screen, answer and caption status',async t=>{
+  const {app,base,post,get}=await setup(t);
+  const stream=await sse(base);t.after(stream.close);
+  const initial=(await stream.next())[1];
+  const empty=(await stream.next())[1];
+  assert.deepEqual(empty,{caption:null,buttons:[],avatar:null,revision:empty.revision});
+  assert.deepEqual(await(await get('/overlay')).json(),empty);
+  const buttons=[{id:'control',label:'Action',enabled:true},{id:'other',label:'Other',enabled:true}];
+  let overlay=await(await post('/overlay',{caption:'Hello',buttons})).json();
+  assert.notEqual(overlay.revision,empty.revision);
+  assert.deepEqual(await stream.next(),['overlay',overlay]);
+  const published=await(await post('/screen',example)).json();
+  assert.deepEqual(await stream.next(),['screen',published]);
+  assert.deepEqual(await(await get('/overlay')).json(),overlay);
+  const next=await(await post('/overlay',{caption:'New words'})).json();
+  assert.equal(next.revision,overlay.revision);
+  assert.deepEqual(next.buttons,overlay.buttons);
+  assert.deepEqual(await stream.next(),['overlay',next]);
+  overlay=next;
+  assert.equal((await post('/status',{id:example.id,caption:'Fallback'})).status,200);
+  assert.equal((await stream.next())[0],'status');
+  assert.equal((await post('/overlay/press',{id:'other',revision:'stale'})).status,409);
+  assert.equal((await post('/overlay/press',{id:'missing',revision:overlay.revision})).status,409);
+  assert.equal((await post('/overlay/press',null)).status,409);
+  assert.equal((await post('/overlay/press',{id:'control',revision:overlay.revision})).status,200);
+  const disabled=(await stream.next())[1];
+  assert.equal(disabled.buttons[0].enabled,false);
+  assert.equal(disabled.buttons[1].enabled,true);
+  assert.notEqual(disabled.revision,overlay.revision);
+  assert.equal((await post('/overlay/press',{id:'control',revision:disabled.revision})).status,409);
+  assert.equal((await post('/overlay/press',{id:'control',revision:overlay.revision})).status,409);
+  assert.equal((await post('/overlay/press',{id:'other',revision:disabled.revision})).status,200);
+  overlay=(await stream.next())[1];
+  assert.equal((await post('/overlay',{caption:''})).status,200);
+  assert.equal((await stream.next())[1].caption,'');
+  assert.deepEqual(await(await get('/overlay/wait?timeout=0',{'X-Faceboard':'1'})).json(),{id:'control'});
+  assert.deepEqual(await(await get('/overlay/wait?timeout=0',{'X-Faceboard':'1'})).json(),{id:'other'});
+  assert.deepEqual(await(await get('/overlay/wait?timeout=0',{'X-Faceboard':'1'})).json(),{reason:'timeout'});
+  assert.deepEqual(await(await get('/state')).json(),{...published,screen:{...published.screen,caption:'Fallback'}});
+  assert.equal((await post('/press',{screenId:example.id,revision:published.revision,buttonId:'yes'})).status,200);
+  assert.equal((await stream.next())[0],'pressed');
+  assert.deepEqual(await(await get('/wait?timeout=0',{'X-Faceboard':'1'})).json(),{screenId:example.id,buttonId:'yes'});
+  assert.equal((await post('/screen',{faceboard:1})).status,200);
+  assert.equal((await stream.next())[0],'screen');
+  assert.equal((await post('/overlay',{caption:null})).status,200);
+  const saved=(await stream.next())[1];
+  assert.equal(saved.caption,null);assert.equal(saved.revision,overlay.revision);
+  const reconnect=await sse(base);t.after(reconnect.close);
+  assert.equal((await reconnect.next())[0],'screen');
+  assert.deepEqual(await reconnect.next(),['overlay',saved]);
+});
+
+test('overlay validates strict patches and uses the common security controls',async t=>{
+  const {post,get}=await setup(t);
+  const empty=await(await get('/overlay')).json();
+  for(const input of [null,[],{unexpected:1},{avatar:1},{avatar:{schema:2,demo:true,objects:[{}]}},{caption:1},{caption:'x'.repeat(2001)},{buttons:null},{buttons:Array(7).fill({})},{buttons:[null]},{buttons:[{id:'a',label:'a',enabled:true,exec:'x'}]},{buttons:[{id:'a',label:' ',enabled:true}]},{buttons:[{id:'a',label:'a'}]},{buttons:[{id:'a',label:'x'.repeat(121),enabled:true}]},{buttons:[{id:'a!',label:'a',enabled:true}]},{buttons:[{id:'a',label:'a',enabled:true},{id:'a',label:'b',enabled:false}]}]){
+    assert.equal((await post('/overlay',input)).status,400,JSON.stringify(input).slice(0,100));
+  }
+  assert.deepEqual(await(await post('/overlay',{})).json(),empty);
+  for(const route of ['/overlay','/overlay/press']){
+    assert.equal((await post(route,{}, {'X-Faceboard':'0'})).status,403);
+    assert.equal((await post(route,{}, {Origin:'https://attacker.invalid'})).status,403);
+    assert.equal((await post(route,{}, {'Content-Type':'text/plain'})).status,415);
+  }
+  assert.equal((await get('/overlay/wait')).status,403);
+  for(const timeout of ['-1','301','NaN']) assert.equal((await get('/overlay/wait?timeout='+timeout,{'X-Faceboard':'1'})).status,400);
+  assert.deepEqual(await(await get('/overlay')).json(),empty);
+});
+
+test('overlay action waiting is bounded, FIFO and independent of answer waiters',async t=>{
+  const {app,post,get,base}=await setup(t);
+  async function waiting(path='/overlay/wait'){
+    const started=once(app.server,'request');
+    const pending=get(path,{'X-Faceboard':'1'});
+    await started;return {pending};
+  }
+  const buttons=Array.from({length:6},(_,i)=>({id:'b'+i,label:'B'+i,enabled:true}));
+  let overlay=await(await post('/overlay',{buttons})).json();
+  const waiters=[];
+  for(let i=0;i<16;i++)waiters.push((await waiting()).pending);
+  assert.equal((await get('/overlay/wait?timeout=0',{'X-Faceboard':'1'})).status,429);
+  const answer=await(await post('/screen',example)).json();
+  const screenWait=(await waiting('/wait')).pending;
+  assert.equal((await post('/press',{screenId:example.id,revision:answer.revision,buttonId:'yes'})).status,200);
+  assert.deepEqual(await(await screenWait).json(),{screenId:example.id,buttonId:'yes'});
+  for(let i=0;i<6;i++){
+    assert.equal((await post('/overlay/press',{id:'b'+i,revision:overlay.revision})).status,200);
+    assert.deepEqual(await(await waiters[i]).json(),{id:'b'+i});
+    overlay=await(await get('/overlay')).json();
+  }
+  // Closing pending requests must release their resources.
+  const controller=new AbortController();
+  const started=once(app.server,'request');
+  const aborted=fetch(base+'/overlay/wait',{headers:{'X-Faceboard':'1'},signal:controller.signal});
+  await started;controller.abort();await assert.rejects(aborted);
+  const previous=overlay;
+  overlay=await(await post('/overlay',{buttons})).json();
+  assert.notEqual(overlay.revision,previous.revision);
+  await app.close();
+  for(const pending of waiters.slice(6)) assert.deepEqual(await(await pending).json(),{reason:'server_closed'});
+});
+
+test('explicit buttons updates cancel buffered actions, caption-only updates do not',async t=>{
+  const {post,get}=await setup(t);
+  const buttons=Array.from({length:6},(_,i)=>({id:'b'+i,label:'B'+i,enabled:true}));
+  let overlay=await(await post('/overlay',{buttons})).json();
+  for(const button of buttons){
+    assert.equal((await post('/overlay/press',{id:button.id,revision:overlay.revision})).status,200);
+    overlay=await(await get('/overlay')).json();
+  }
+  assert.equal(overlay.buttons.filter(b=>b.enabled).length,0);
+  const changed=await(await post('/overlay',{caption:'Words'})).json();
+  assert.equal(changed.revision,overlay.revision);
+  assert.deepEqual(await(await get('/overlay/wait?timeout=0',{'X-Faceboard':'1'})).json(),{id:'b0'});
+  const cleared=await(await post('/overlay',{buttons:changed.buttons})).json();
+  assert.notEqual(cleared.revision,changed.revision);
+  assert.deepEqual(await(await get('/overlay/wait?timeout=0',{'X-Faceboard':'1'})).json(),{reason:'timeout'});
+});
+
+test('overlay and queued actions do not survive server process restart',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'faceboard-overlay-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const file=join(dir,'screen.json');
+  const first=await setup(t,file);
+  const published=await(await first.post('/screen',example)).json();
+  const overlay=await(await first.post('/overlay',{caption:'private',buttons:[{id:'mic',label:'Mic',enabled:true}]})).json();
+  assert.equal((await first.post('/overlay/press',{id:'mic',revision:overlay.revision})).status,200);
+  await first.app.close();
+  const second=await setup(t,file);
+  const reset=await(await second.get('/overlay')).json();
+  assert.equal(reset.caption,null);assert.equal(reset.avatar,null);assert.deepEqual(reset.buttons,[]);assert.notEqual(reset.revision,overlay.revision);
+  assert.equal((await(await second.get('/state')).json()).screen.id,published.screen.id);
+  assert.deepEqual(await(await second.get('/overlay/wait?timeout=0',{'X-Faceboard':'1'})).json(),{reason:'timeout'});
+});
+
+test('avatar uses validated Board JSON and does not alter controls or screen',async t=>{
+  const {base,post,get}=await setup(t);
+  const stream=await sse(base);t.after(stream.close);await stream.next();await stream.next();
+  const buttons=[{id:'control',label:'Control',enabled:true}];
+  const first=await(await post('/overlay',{buttons})).json();await stream.next();
+  const avatar={schema:2,demo:true,orientation:'landscape',objects:[{id:'shape',type:'ellipse',x:300,y:100,w:300,h:300,color:'#112233',animation:{durationMs:1000,iterations:'infinite',keyframes:[{t:0,scaleY:1},{t:1000,scaleY:0.5}]}}]};
+  const snapshot=await(await post('/overlay',{avatar})).json();
+  assert.equal(snapshot.revision,first.revision);
+  assert.deepEqual(snapshot.buttons,buttons);
+  assert.equal(snapshot.avatar.objects[0].animation.iterations,'infinite');
+  assert.deepEqual(await stream.next(),['overlay',snapshot]);
+  const current=await(await get('/state')).json();
+  await post('/overlay',{caption:'Hello'});await stream.next();
+  assert.deepEqual((await(await get('/overlay')).json()).avatar,snapshot.avatar);
+  await post('/overlay',{avatar:null});
+  assert.equal((await stream.next())[1].avatar,null);
+  assert.deepEqual(await(await get('/state')).json(),current);
 });

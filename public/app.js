@@ -5,9 +5,13 @@ const screenEl=document.querySelector('#screen');
 const stateEl=document.querySelector('#face-state');
 const captionEl=document.querySelector('#caption');
 const buttonsEl=document.querySelector('#buttons');
+const controlsEl=document.querySelector('#persistent-controls');
+const miniCanvas=document.querySelector('#mini-board');
 const canvas=document.querySelector('#board');
 const connection=document.querySelector('#connection');
 let current, paintGeneration=0, online=false, inFlight=false, animationFrame=0, repaint=()=>{};
+let overlay={caption:null,buttons:[],avatar:null,revision:null}, overlayReady=false, overlayInFlight=false, screenCaption='';
+let miniGeneration=0,miniFrame=0,repaintMini=()=>{};
 const preparedInitial=new Map();
 const reducedMotion=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
 const INITIAL_STYLE={background:'#E4EBEF',rectRadius:0,fontFamily:'system-ui, sans-serif',fontWeight:600};
@@ -47,8 +51,54 @@ async function draw(board){
 function disableButtons() {
   for(const b of buttonsEl.querySelectorAll('button')) b.disabled=!online||inFlight||Boolean(current?.pressed);
 }
+function renderCaption(){captionEl.textContent=overlay.caption??screenCaption;}
 function renderStatus(face,caption) {
-  stateEl.textContent=face.state;captionEl.textContent=caption;
+  stateEl.textContent=face.state;screenCaption=caption;renderCaption();
+}
+async function drawMini(board){
+  const generation=++miniGeneration;
+  cancelAnimationFrame(miniFrame);repaintMini=()=>{};
+  miniCanvas.hidden=board===null;
+  if(board===null)return;
+  const scene=await prepareBoard(board);
+  if(generation!==miniGeneration)return;
+  const started=performance.now(),animate=scene.board.objects.some(item=>item.animation);
+  const paint=now=>{
+    if(generation!==miniGeneration)return;
+    const moving=animate&&!reducedMotion();
+    renderBoard(miniCanvas,scene,{width:miniCanvas.clientWidth||scene.dimensions.width,height:miniCanvas.clientHeight||scene.dimensions.height,elapsedMs:moving?Math.max(0,now-started):0,style:{...INITIAL_STYLE,background:'transparent'}});
+    if(moving)miniFrame=requestAnimationFrame(paint);
+  };
+  repaintMini=()=>{cancelAnimationFrame(miniFrame);paint(performance.now());};
+  paint(started);
+}
+function disableControls(){
+  for(const b of controlsEl.querySelectorAll('button')) b.disabled=!online||!overlayReady||overlayInFlight||!overlay.buttons.find(item=>item.id===b.dataset.controlId).enabled;
+}
+function applyOverlay(next) {
+  const changed=overlay.revision!==next.revision;
+  const avatar=next.avatar??null;
+  const avatarChanged=JSON.stringify(overlay.avatar)!==JSON.stringify(avatar);
+  overlay={...next,avatar};overlayReady=true;renderCaption();
+  if(avatarChanged)drawMini(avatar);
+  if(changed){
+    controlsEl.replaceChildren();
+    for(const item of overlay.buttons){
+      const b=document.createElement('button');b.textContent=item.label;b.type='button';b.dataset.controlId=item.id;
+      b.addEventListener('click',()=>pressControl(item.id,next.revision));controlsEl.append(b);
+    }
+  }
+  disableControls();
+}
+async function pressControl(id,revision){
+  if(!online||!overlayReady||overlayInFlight||overlay.revision!==revision||!overlay.buttons.some(item=>item.id===id&&item.enabled))return;
+  overlayInFlight=true;disableControls();
+  try{
+    const response=await fetch('/overlay/press',{method:'POST',headers:{'Content-Type':'application/json','X-Faceboard':'1'},body:JSON.stringify({id,revision})});
+    if(!response.ok)throw Error('操作できませんでした');
+    if(overlay.revision===revision)overlay.buttons=overlay.buttons.map(item=>item.id===id?{...item,enabled:false}:item);
+  }catch{connection.textContent='操作を確認できません。再接続をお待ちください。';}
+  finally{overlayInFlight=false;disableControls();}
 }
 function apply(snapshot){
   current=snapshot;inFlight=false;
@@ -75,9 +125,10 @@ async function press(buttonId,screenId,revision){
 }
 // Draw the initial board before connecting to the server.
 drawInitial('idle');
-globalThis.addEventListener('resize',()=>repaint());
+globalThis.addEventListener('resize',()=>{repaint();repaintMini();});
 const events=new EventSource('/events');
-events.addEventListener('screen',event=>{online=true;delete connection.dataset.disconnected;connection.textContent='';apply(JSON.parse(event.data));});
+events.addEventListener('screen',event=>{online=true;delete connection.dataset.disconnected;connection.textContent='';apply(JSON.parse(event.data));disableControls();});
+events.addEventListener('overlay',event=>applyOverlay(JSON.parse(event.data)));
 events.addEventListener('status',event=>{const value=JSON.parse(event.data);if(current?.revision===value.revision){renderStatus(value.face,value.caption);if(!current.screen.board)drawInitial(value.face.state);}});
 events.addEventListener('pressed',event=>{const value=JSON.parse(event.data);if(current?.revision===value.revision){current.pressed=value.pressed;disableButtons();}});
-events.onerror=()=>{online=false;connection.dataset.disconnected='true';connection.textContent='接続が切れました。再接続中…';disableButtons();};
+events.onerror=()=>{online=false;overlayReady=false;connection.dataset.disconnected='true';connection.textContent='接続が切れました。再接続中…';disableButtons();disableControls();};

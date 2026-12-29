@@ -9,7 +9,7 @@ class Element {
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 test('frontend renders Board JSON, handles actions, stale events and reconnects',async t=>{
-  const ids=['screen','face-state','caption','buttons','board','connection'];
+  const ids=['screen','face-state','caption','buttons','persistent-controls','mini-board','board','connection'];
   const els=Object.fromEntries(ids.map(k=>[k,new Element()]));
   const calls=[];
   const ctx={
@@ -27,6 +27,7 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
     translate:()=>{},rotate:()=>{},scale:()=>{},globalAlpha:1
   };
   els.board.getContext=()=>ctx;els.board.clientWidth=1200;els.board.clientHeight=675;
+  els['mini-board'].getContext=()=>ctx;els['mini-board'].clientWidth=120;els['mini-board'].clientHeight=67;
   let rafCallback=null;
   const raf=cb=>{rafCallback=cb;return 1;};
   let sse;
@@ -126,4 +127,62 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   sse.emit('screen',{...snapshot,revision:'r5',screen:{...screen,board:{orientation:'landscape',objects:[]}}});
   finish({ok:true});await flush();
   assert.equal(els.buttons.children[0].disabled,false);
+  const controls=els['persistent-controls'];
+  const overlayButtons=[{id:'a',label:'Action',enabled:true},{id:'b',label:'Other',enabled:false}];
+  sse.emit('overlay',{caption:'Persistent',buttons:overlayButtons,revision:'o1'});
+  assert.equal(els.caption.textContent,'Persistent');
+  assert.equal(controls.children[0].disabled,false);
+  assert.equal(controls.children[1].disabled,true);
+  const first=controls.children[0];
+  sse.emit('overlay',{caption:'Updated',buttons:overlayButtons,revision:'o1'});
+  assert.equal(controls.children[0],first);
+  assert.equal(els.caption.textContent,'Updated');
+  const answer=els.buttons.children[0];
+  sse.emit('status',{revision:'r5',face,caption:'Fallback'});
+  assert.equal(els.caption.textContent,'Updated');
+  assert.equal(els.buttons.children[0],answer);
+  controls.children[1].handlers.click();
+  sse.onerror();first.handlers.click();assert.equal(first.disabled,true);
+  sse.emit('screen',{...snapshot,revision:'r6'});
+  first.handlers.click();assert.equal(first.disabled,true);
+  sse.emit('overlay',{caption:'',buttons:overlayButtons,revision:'o2'});
+  assert.equal(els.caption.textContent,'');
+  first.handlers.click(); // stale revision
+  let finishControl,controlCalls=0;
+  request=(url,options)=>{assert.equal(url,'/overlay/press');assert.deepEqual(JSON.parse(options.body),{id:'a',revision:'o2'});controlCalls++;return new Promise(r=>finishControl=r);};
+  const second=controls.children[0];second.handlers.click();second.handlers.click();
+  assert.equal(controlCalls,1);assert.equal(second.disabled,true);
+  finishControl({ok:false});await flush();assert.match(els.connection.textContent,/操作を確認できません/);
+  second.handlers.click();finishControl({ok:true});await flush();assert.equal(second.disabled,true);
+  second.handlers.click();
+  sse.emit('overlay',{caption:null,buttons:overlayButtons,revision:'o3'});
+  assert.equal(els.caption.textContent,'Choose');
+  request=()=>new Promise(r=>finishControl=r);
+  controls.children[0].handlers.click();
+  sse.emit('overlay',{caption:'New',buttons:overlayButtons,revision:'o4'});
+  finishControl({ok:true});await flush();assert.equal(controls.children[0].disabled,false);
+  sse.emit('overlay',{caption:null,buttons:[],revision:'o5'});
+  assert.equal(controls.children.length,0);
+  const mini=els['mini-board'];
+  const avatar={schema:2,demo:true,orientation:'landscape',objects:[{id:'avatar-shape',type:'ellipse',x:200,y:100,w:300,h:300,color:'#112233',animation:{durationMs:1000,iterations:'infinite',keyframes:[{t:0,scaleY:1},{t:1000,scaleY:0.5}]}}]};
+  sse.emit('overlay',{caption:'Mini',buttons:[],revision:'o5',avatar});
+  await flush();assert.equal(mini.hidden,false);assert.equal(mini.width,120);assert.equal(mini.height,67);
+  const miniPaint=rafCallback;assert.ok(miniPaint);
+  sse.emit('overlay',{caption:'Mini updated',buttons:[],revision:'o5',avatar});
+  assert.equal(rafCallback,miniPaint);
+  miniPaint(performance.now()+100);
+  const staleMini=rafCallback;assert.ok(staleMini);
+  globalThis.matchMedia=()=>({matches:true});
+  resizeHandler();assert.equal(rafCallback,null);
+  sse.emit('overlay',{caption:null,buttons:[],revision:'o5',avatar:null});
+  assert.equal(mini.hidden,true);staleMini(performance.now()+100);
+  const still={...avatar,objects:[{...avatar.objects[0],animation:undefined}]};
+  mini.clientWidth=mini.clientHeight=0;
+  sse.emit('overlay',{caption:'Static',buttons:[],revision:'o5',avatar:still});
+  await flush();assert.equal(mini.width,1200);assert.equal(mini.height,675);
+  assert.equal(rafCallback,null);
+  // A hidden or replaced avatar must ignore a late prepareBoard completion.
+  sse.emit('overlay',{caption:'Animated',buttons:[],revision:'o5',avatar});
+  sse.emit('overlay',{caption:null,buttons:[],revision:'o5',avatar:null});
+  await flush();assert.equal(mini.hidden,true);resizeHandler();
 });
