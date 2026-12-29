@@ -158,26 +158,52 @@ test('real Chromium: persistent controls and caption survive all board changes i
   const miniShot=await mini.evaluate(c=>c.toDataURL());
   await page.waitForFunction(previous=>document.querySelector('#mini-board').toDataURL()!==previous,miniShot);
   assert.equal(await page.locator('#board').evaluate(c=>c.toDataURL()),mainShot);
-  for(const [width,height] of [[1280,720],[390,844],[844,390]]){
+  // Cover desktop 16:9, Surface 3:2, and both phone orientations.
+  let sawTwoLines=false;
+  const overlaps=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
+  for(const [width,height] of [[1280,720],[1024,683],[390,844],[844,390],[320,568]]){
     await page.setViewportSize({width,height});
     const a=await mini.boundingBox(),c=await page.locator('#caption').boundingBox(),b=await control.boundingBox();
     assert.ok(a.x>=0&&a.x<=16&&height-a.y-a.height<=16);
-    // Live caption: fixed-width left-aligned box above the bottom
-    // controls; its left edge must not sway with phrase length.
-    assert.ok(Math.abs(c.width-Math.min(width*0.92,1100))<2,'caption box width is fixed');
-    assert.ok(c.y+c.height<=height-80,'caption stays above the bottom edge');
+    // The live caption stays centered, occupying the lower blank margin
+    // on a wide display and sitting above controls only on narrow phones.
+    assert.ok(Math.abs(c.x+c.width/2-width/2)<1,'caption is centered');
+    assert.ok(Math.abs(height-c.y-c.height-(width<600?106:12))<1,'caption uses the lower margin');
+    assert.ok(!overlaps(c,a)&&!overlaps(c,b),'caption avoids avatar and microphone');
     assert.equal(await page.locator('#caption').evaluate(e=>getComputedStyle(e).textAlign),'left');
     assert.ok(await yes.isEnabled());
     const latest='新しいフレーズです';
     await post('/overlay',{caption:'とても長い字幕の古い文。'.repeat(30)+latest});
     await page.getByText(latest,{exact:true}).waitFor();
     const captionBox=await page.locator('#caption').evaluate(e=>({h:e.clientHeight,scroll:e.scrollHeight,overflow:getComputedStyle(e).overflow,font:parseFloat(getComputedStyle(e).fontSize)}));
-    assert.ok(captionBox.font>=28&&captionBox.scroll<=captionBox.h&&captionBox.overflow==='hidden');
+    assert.ok(captionBox.font>=18&&captionBox.scroll<=captionBox.h&&captionBox.overflow==='hidden');
+    // A full streamed chunk (24 CJK characters) must fit, including all
+    // line boxes and bottom padding. A hidden scrollbar is not enough.
+    const chunk='字幕表示の確認をしています音声字幕を表示します。';
+    assert.equal(Array.from(chunk).length,24);
+    await post('/overlay',{caption:chunk});
+    await page.getByText(chunk,{exact:true}).waitFor();
+    const lines=await page.locator('#caption').evaluate(e=>{
+      const style=getComputedStyle(e),box=e.getBoundingClientRect();
+      const range=document.createRange();range.selectNodeContents(e);
+      return {count:range.getClientRects().length,
+        inside:[...range.getClientRects()].every(r=>r.bottom<=box.bottom-parseFloat(style.paddingBottom)+1),
+        scroll:e.scrollHeight,client:e.clientHeight};
+    });
+    assert.ok(lines.count<=2&&lines.inside&&lines.scroll<=lines.client+1,'all visible caption lines fit');
+    sawTwoLines||=lines.count===2;
+    await post('/overlay',{buttons:[{id:'talk',label:'×',enabled:true}]});
+    await cross.waitFor();
+    const longBox=await page.locator('#caption').boundingBox();
+    assert.ok(!overlaps(longBox,await cross.boundingBox())&&!overlaps(longBox,a),'two-line caption avoids close button and avatar');
+    await post('/overlay',{buttons});
+    await control.waitFor();
     await post('/overlay',{caption:'New text'});
     await page.getByText('New text',{exact:true}).waitFor();
     const after=await page.locator('#caption').boundingBox();
     assert.ok(Math.abs(after.x-c.x)<1&&Math.abs(after.width-c.width)<1,'caption does not sway left/right');
   }
+  assert.ok(sawTwoLines,'regression exercises actual two-line wrapping');
   // Reduced-motion clients receive the same avatar without animation.
   const reduced=await browser.newPage({reducedMotion:'reduce'});
   await reduced.goto(base);
@@ -211,6 +237,14 @@ test('real Chromium: persistent controls and caption survive all board changes i
   await control.waitFor();
   assert.equal(await page.locator('#caption').textContent(),'New text');
   assert.ok(await control.isEnabled());
+  // A live phrase disappears after five seconds without new text.
+  await post('/overlay',{caption:'Silence test'});
+  await page.getByText('Silence test',{exact:true}).waitFor();
+  await page.locator('#caption').waitFor({state:'hidden',timeout:7000});
+  assert.ok(await control.isEnabled());
+  await post('/overlay',{caption:'Silence test'});
+  await post('/overlay',{caption:'Fresh after silence'});
+  await page.getByText('Fresh after silence',{exact:true}).waitFor();
   await post('/overlay',{caption:''});
   await page.waitForFunction(()=>document.querySelector('#caption').textContent==='');
   assert.equal(await page.locator('#caption').isVisible(),false);

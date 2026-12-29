@@ -9,6 +9,7 @@ class Element {
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 test('frontend renders Board JSON, handles actions, stale events and reconnects',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
   const ids=['screen','face-state','caption','buttons','persistent-controls','mini-board','board','connection'];
   const els=Object.fromEntries(ids.map(k=>[k,new Element()]));
   const calls=[];
@@ -185,6 +186,23 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   sse.emit('status',{revision:'r5',face,caption:'Fallback'});
   assert.equal(els.caption.textContent,'Updated');
   assert.equal(els.buttons.children[0],answer);
+  t.mock.timers.tick(4000);
+  sse.emit('overlay',{caption:'Updated',buttons:overlayButtons,revision:'o1'});
+  assert.equal(els.caption.textContent,'Updated');
+  t.mock.timers.tick(1000);
+  assert.equal(els.caption.textContent,'');
+  sse.emit('status',{revision:'r5',face,caption:'Fallback'});
+  sse.emit('overlay',{caption:'Updated',buttons:overlayButtons,revision:'o1'});
+  assert.equal(els.caption.textContent,'','unchanged text must remain expired');
+  sse.emit('overlay',{caption:'Fresh',buttons:overlayButtons,revision:'o1'});
+  t.mock.timers.tick(4999);
+  assert.equal(els.caption.textContent,'Fresh');
+  sse.emit('overlay',{caption:'New phrase',buttons:overlayButtons,revision:'o1'});
+  t.mock.timers.tick(1);
+  assert.equal(els.caption.textContent,'New phrase','a fresh phrase resets expiry');
+  t.mock.timers.tick(5000);
+  assert.equal(els.caption.textContent,'');
+
   controls.children[1].handlers.click();
   sse.onerror();first.handlers.click();assert.equal(first.disabled,true);
   sse.emit('screen',{...snapshot,revision:'r6'});
