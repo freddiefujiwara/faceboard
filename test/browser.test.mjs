@@ -130,7 +130,7 @@ test('real Chromium: persistent controls and caption survive all board changes i
   for(const [width,height] of [[1280,720],[390,844],[844,390]]){
     await page.setViewportSize({width,height});
     const box=await control.boundingBox(),answer=await yes.boundingBox();
-    assert.equal(box.width,44);assert.equal(box.height,44);
+    assert.equal(box.width,88);assert.equal(box.height,88);
     assert.ok(width-box.x-box.width<=16&&height-box.y-box.height<=16);
     assert.ok(box.y>=answer.y+answer.height,'controls do not overlap answers');
     assert.equal(await page.locator('#caption').textContent(),'New text');
