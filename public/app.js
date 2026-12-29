@@ -75,9 +75,23 @@ function recentPhrase(text){
   const chars=Array.from(phrase);
   return chars.slice(Math.max(0,Math.ceil(chars.length/24)-1)*24).join('');
 }
+const LIVE_CAPTION_TIMEOUT_MS=5000;
+let lastLiveCaption=null,captionTimer,captionExpired=false;
 function renderCaption(){
-  const live=String(overlay.caption!==null);
-  const text=overlay.caption===null?screenCaption:recentPhrase(overlay.caption);
+  const raw=overlay.caption;
+  // Only fresh transcript text extends the display time. Avatar,
+  // control and status refreshes must not revive expired captions.
+  if(raw!==lastLiveCaption){
+    clearTimeout(captionTimer);
+    lastLiveCaption=raw;
+    captionExpired=false;
+    if(raw)captionTimer=setTimeout(()=>{
+      captionExpired=true;
+      renderCaption();
+    },LIVE_CAPTION_TIMEOUT_MS);
+  }
+  const live=String(raw!==null);
+  const text=raw===null?screenCaption:captionExpired?'':recentPhrase(raw);
   // Rewriting the same caption on every overlay/status event made
   // it blink and sway (ピロピロ); touch the DOM only on change.
   if(captionEl.dataset.live!==live)captionEl.dataset.live=live;
