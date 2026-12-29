@@ -82,10 +82,12 @@ test('real Chromium: face, screen update, click reply, refresh and idle',async t
   await page.getByText('確認中…').waitFor();
   await assistant(page,'thinking');
   const offline=await browser.newPage();
+  offline.on('pageerror',err=>errors.push(err.message));
   await offline.route('**/events',route=>route.abort());
   await offline.goto(base);
   await offline.getByRole('status').filter({hasText:'接続が切れました'}).waitFor();
   assert.ok(await offline.locator('#connection').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=40));
   await assistant(offline,'idle');
+  await offline.waitForFunction(()=>{const c=document.querySelector('#board');return Array.from(c.getContext('2d').getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data).join(',')==='248,250,250,255';});
   assert.deepEqual(errors,[]);
 });

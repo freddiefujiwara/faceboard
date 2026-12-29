@@ -30,7 +30,7 @@
   "private": false,
   "dependencies": {
     "board-json": "1.0.1",
-    "faceboard-ui": "1.0.0"
+    "faceboard-ui": "^1.0.1"
   },
   "devDependencies": {
     "playwright": "1.65.0"
