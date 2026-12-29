@@ -113,6 +113,7 @@ test('real Chromium: persistent controls and caption survive all board changes i
   assert.equal(await page.locator('#caption').textContent(),'Persistent text');
   assert.equal(await control.textContent(),'');
   assert.equal(await control.getAttribute('data-icon'),'microphone');
+  assert.deepEqual(await control.evaluate(e=>({background:getComputedStyle(e).backgroundColor,color:getComputedStyle(e).color})),{background:'rgb(82, 109, 125)',color:'rgb(248, 250, 250)'});
   assert.equal(await control.evaluate(e=>getComputedStyle(e,'::before').maskImage.includes('data:image/svg+xml')),true);
   const payload=JSON.parse(await readFile(new URL('../examples/yes-no.json',import.meta.url),'utf8'));
   const published=await(await post('/screen',payload)).json();
@@ -140,6 +141,7 @@ test('real Chromium: persistent controls and caption survive all board changes i
   const cross=page.getByRole('button',{name:'×',exact:true});
   await cross.waitFor();
   assert.equal(await cross.getAttribute('data-icon'),'close');
+  assert.deepEqual(await cross.evaluate(e=>({background:getComputedStyle(e).backgroundColor,color:getComputedStyle(e).color})),{background:'rgb(82, 109, 125)',color:'rgb(248, 250, 250)'});
   const crossBox=await cross.boundingBox();
   assert.equal(crossBox.width,88);assert.equal(crossBox.height,88);
   assert.equal(await cross.evaluate(e=>getComputedStyle(e).fontSize),'44px');
