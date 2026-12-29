@@ -77,6 +77,19 @@ function recentPhrase(text){
 }
 const LIVE_CAPTION_TIMEOUT_MS=5000;
 let lastLiveCaption=null,captionTimer,captionExpired=false;
+let notice='',noticeTimer;
+function clearNotice(){
+  clearTimeout(noticeTimer);
+  notice='';
+  renderCaption();
+}
+function showNotice({text,expiresAt}){
+  clearTimeout(noticeTimer);
+  const remaining=expiresAt-Date.now();
+  notice=remaining>0?text:'';
+  if(remaining>0)noticeTimer=setTimeout(clearNotice,remaining);
+  renderCaption();
+}
 function renderCaption(){
   const raw=overlay.caption;
   // Only fresh transcript text extends the display time. Avatar,
@@ -91,7 +104,7 @@ function renderCaption(){
     },LIVE_CAPTION_TIMEOUT_MS);
   }
   const live=String(raw!==null);
-  const text=raw===null?screenCaption:captionExpired?'':recentPhrase(raw);
+  const text=notice||(raw===null?screenCaption:captionExpired?'':recentPhrase(raw));
   // Rewriting the same caption on every overlay/status event made
   // it blink and sway (ピロピロ); touch the DOM only on change.
   if(captionEl.dataset.live!==live)captionEl.dataset.live=live;
@@ -182,7 +195,8 @@ drawInitial('idle');
 globalThis.addEventListener('resize',()=>{repaint();repaintMini();});
 const events=new EventSource('/events');
 events.addEventListener('screen',event=>{online=true;delete connection.dataset.disconnected;connection.textContent='';apply(JSON.parse(event.data));disableControls();});
+events.addEventListener('notice',event=>showNotice(JSON.parse(event.data)));
 events.addEventListener('overlay',event=>applyOverlay(JSON.parse(event.data)));
 events.addEventListener('status',event=>{const value=JSON.parse(event.data);if(current?.revision===value.revision){renderStatus(value.face,value.caption);if(!current.screen.board)drawInitial(value.face.state);}});
 events.addEventListener('pressed',event=>{const value=JSON.parse(event.data);if(current?.revision===value.revision){current.pressed=value.pressed;disableButtons();}});
-events.onerror=()=>{online=false;overlayReady=false;connection.dataset.disconnected='true';connection.textContent='接続が切れました。再接続中…';disableButtons();disableControls();drawInitial(currentFaceState);};
+events.onerror=()=>{clearNotice();online=false;overlayReady=false;connection.dataset.disconnected='true';connection.textContent='接続が切れました。再接続中…';disableButtons();disableControls();drawInitial(currentFaceState);};

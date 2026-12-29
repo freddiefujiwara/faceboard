@@ -301,3 +301,31 @@ test('real Chromium: persistent call mouth moves only during assistant playback'
   assert.equal(await page.evaluate(sample),closed,'closed mouth after playback stops');
   assert.equal(await page.locator('#face-state').textContent(),'speaking','call remains connected');
 });
+
+test('real Chromium: notice shares the caption and expires without restoring stale text',async t=>{
+  const app=createFaceboard();app.server.listen(0,'127.0.0.1');await once(app.server,'listening');t.after(()=>app.close());
+  const base='http://127.0.0.1:'+app.server.address().port;
+  const post=(route,data)=>fetch(base+route,{method:'POST',headers:{'X-Faceboard':'1','Content-Type':'application/json'},body:JSON.stringify(data)});
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1280,height:720}});
+  await page.goto(base);await page.waitForFunction(()=>document.querySelector('#connection').textContent==='');
+  const caption=page.locator('#caption');
+  const shows=text=>page.waitForFunction(text=>document.querySelector('#caption').textContent===text,text);
+  const buttons=[{id:'microphone',label:'マイク',enabled:true,icon:'microphone'}];
+  await post('/overlay',{caption:'first',buttons});await shows('first');
+  const initialButton=await page.locator('[data-control-id=microphone]').boundingBox();
+  const initialState=await (await fetch(base+'/state')).json();
+  await post('/notice',{text:'音量 85%'});await shows('音量 85%');
+  assert.equal(await caption.count(),1);
+  assert.deepEqual(await page.locator('[data-control-id=microphone]').boundingBox(),initialButton);
+  await post('/overlay',{caption:'latest'});await shows('音量 85%');
+  await page.waitForTimeout(1100);
+  await post('/notice',{text:'音量 85%'});await page.waitForTimeout(1100);await shows('音量 85%');
+  await shows('latest');assert.deepEqual(await (await fetch(base+'/state')).json(),initialState);
+  await page.waitForTimeout(1800);
+  await post('/notice',{text:'消音'});await shows('消音');
+  await shows('');
+  await post('/notice',{text:'音量 60%'});await shows('音量 60%');
+  await page.reload();await page.waitForFunction(()=>document.querySelector('#connection').textContent==='');
+  assert.notEqual(await caption.textContent(),'音量 60%');
+});

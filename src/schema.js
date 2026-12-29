@@ -109,3 +109,11 @@ export function normalizeOverlayPatch(patch) {
   }
   return result;
 }
+
+// A notice is plain, short display text, independent of screen and overlay state.
+export function normalizeNotice(value) {
+  requireValue(object(value) && Object.keys(value).length===1 && Object.hasOwn(value,'text'),'Invalid notice');
+  const text=string(value.text,120,'notice text').trim();
+  requireValue(text.length>0,'Notice text cannot be empty');
+  return text;
+}

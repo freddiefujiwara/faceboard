@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { MAX_BYTES, idleScreen, normalizeScreen, updateStatus, normalizeOverlayPatch } from './schema.js';
+import { MAX_BYTES, idleScreen, normalizeScreen, updateStatus, normalizeOverlayPatch, normalizeNotice } from './schema.js';
 
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 // The Board JSON renderer comes from the installed board-json package. It is
@@ -155,10 +155,16 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000}={}) {
           return addWaiter(res,timeout);
         }
       }
-      if (req.method === 'POST' && ['/screen','/status','/press','/overlay','/overlay/press'].includes(route)) {
+      if (req.method === 'POST' && ['/screen','/status','/press','/overlay','/overlay/press','/notice'].includes(route)) {
         if (req.headers['x-faceboard'] !== '1') throw httpError(403,'Missing faceboard header');
         if (Number(req.headers['content-length']) > MAX_BYTES) throw httpError(413,'Request too large');
         const input = await body(req);
+        if (route === '/notice') {
+          const text=normalizeNotice(input);
+          // One-shot SSE event, not part of persisted or reconnect state.
+          publish('notice',{text,expiresAt:Date.now()+2000});
+          return json(res,200,{ok:true});
+        }
         if (route === '/overlay') return json(res,200,patchOverlay(input));
         if (route === '/overlay/press') return json(res,200,pressOverlay(input));
         if (route === '/screen') {
