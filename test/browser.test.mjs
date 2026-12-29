@@ -266,13 +266,7 @@ test('real Chromium: persistent call mouth moves only during assistant playback'
   const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:1280,height:720}});
-  // Exercise the new idle-mouth animation even when the lockfile still
-  // uses the earlier Faceboard UI release.
-  await page.route('**/faceboard-ui/initial-boards.mjs',async route=>{
-    const response=await route.fetch();
-    const body=await response.text();
-    await route.fulfill({response,body:body+`\nidleBoard.objects.find(o=>o.id==='mouth').animation={durationMs:1200,iterations:'infinite',keyframes:[{t:0,scaleY:0.8},{t:600,scaleY:1.05},{t:1200,scaleY:0.8}]};\n`});
-  });
+  // Exercise the actual sleeping-mouth animation from Faceboard UI 1.0.3.
   await page.goto(base);
   await page.waitForFunction(()=>document.querySelector('#connection').textContent==='');
   const id=(await(await fetch(base+'/state')).json()).screen.id;
