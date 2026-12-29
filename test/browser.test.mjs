@@ -257,6 +257,25 @@ test('real Chromium: persistent controls and caption survive all board changes i
 });
 
 
+test('real Chromium: gray-blue live and normal caption text remain readable',async t=>{
+  const app=createFaceboard();app.server.listen(0,'127.0.0.1');await once(app.server,'listening');t.after(()=>app.close());
+  const base='http://127.0.0.1:'+app.server.address().port;
+  const post=(route,data)=>fetch(base+route,{method:'POST',headers:{'X-Faceboard':'1','Content-Type':'application/json'},body:JSON.stringify(data)});
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1200,height:675}});
+  await page.goto(base);await page.waitForFunction(()=>document.querySelector('#connection').textContent==='');
+  const caption=page.locator('#caption');
+  const colors=()=>caption.evaluate(e=>{const s=getComputedStyle(e);return [s.color,s.backgroundColor];});
+  const id=(await(await fetch(base+'/state')).json()).screen.id;
+  await post('/status',{id,caption:'Ready'});await page.waitForFunction(()=>document.querySelector('#caption').textContent==='Ready');
+  assert.deepEqual(await colors(),['rgb(49, 77, 96)','rgba(255, 255, 255, 0.97)']);
+  await post('/overlay',{caption:'Live caption'});
+  await page.waitForFunction(()=>document.querySelector('#caption').textContent==='Live caption');
+  assert.deepEqual(await colors(),['rgb(248, 250, 250)','rgb(82, 109, 125)']);
+  const layout=await caption.evaluate(e=>{const s=getComputedStyle(e);return [s.position,s.overflow,s.textAlign,s.lineHeight];});
+  assert.equal(layout[0],'absolute');assert.equal(layout[1],'hidden');assert.equal(layout[2],'left');
+});
+
 test('real Chromium: persistent call mouth moves only during assistant playback',async t=>{
   const app=createFaceboard();
   app.server.listen(0,'127.0.0.1');await once(app.server,'listening');
