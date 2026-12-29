@@ -98,11 +98,13 @@ export function normalizeOverlayPatch(patch) {
   if (Object.hasOwn(patch,'buttons')) {
     requireValue(Array.isArray(patch.buttons) && patch.buttons.length<=6,'At most six overlay buttons are allowed');
     result.buttons=unique(patch.buttons.map(button=>{
-      requireValue(object(button) && Object.keys(button).every(key=>['id','label','enabled'].includes(key)), 'Invalid overlay button');
+      requireValue(object(button) && Object.keys(button).every(key=>['id','label','enabled','icon'].includes(key)), 'Invalid overlay button');
       const label=string(button.label,120,'button label');
       requireValue(label.trim().length>0,'Button label cannot be empty');
       requireValue(typeof button.enabled==='boolean','Button enabled must be boolean');
-      return {id:id(button.id,'button'),label,enabled:button.enabled};
+      const normalized={id:id(button.id,'button'),label,enabled:button.enabled};
+      if(Object.hasOwn(button,'icon'))normalized.icon=choice(button.icon,['microphone'],'overlay icon');
+      return normalized;
     }),'Overlay buttons');
   }
   return result;
