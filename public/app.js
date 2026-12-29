@@ -51,7 +51,16 @@ async function draw(board){
 function disableButtons() {
   for(const b of buttonsEl.querySelectorAll('button')) b.disabled=!online||inFlight||Boolean(current?.pressed);
 }
-function renderCaption(){captionEl.textContent=overlay.caption??screenCaption;}
+// Present streamed, cumulative captions as short, discrete phrases.
+function recentPhrase(text){
+  const phrase=text.trim().match(/[^。！？!?\n]+[。！？!?]*|[。！？!?]+/gu)?.at(-1)??'';
+  const chars=Array.from(phrase.trim());
+  return chars.slice(Math.max(0,Math.ceil(chars.length/24)-1)*24).join('');
+}
+function renderCaption(){
+  captionEl.dataset.live=String(overlay.caption!==null);
+  captionEl.textContent=overlay.caption===null?screenCaption:recentPhrase(overlay.caption);
+}
 function renderStatus(face,caption) {
   stateEl.textContent=face.state;screenCaption=caption;renderCaption();
 }
@@ -84,7 +93,10 @@ function applyOverlay(next) {
   if(changed){
     controlsEl.replaceChildren();
     for(const item of overlay.buttons){
-      const b=document.createElement('button');b.textContent=item.label;b.type='button';b.dataset.controlId=item.id;
+      const b=document.createElement('button');b.type='button';b.dataset.controlId=item.id;
+      if(item.icon==='microphone'){
+        b.dataset.icon=item.icon;b.ariaLabel=item.label;
+      }else b.textContent=item.label;
       b.addEventListener('click',()=>pressControl(item.id,next.revision));controlsEl.append(b);
     }
   }
