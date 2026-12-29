@@ -33,10 +33,16 @@ function paintScene(scene,style,animate,generation){
   repaint=()=>{cancelAnimationFrame(animationFrame);paint(performance.now());};
   paint(started);
 }
+const FACE_ONLY_IDS=new Set(['background','surface','halo','shadow','face','left-eye','right-eye','left-cheek','right-cheek','mouth']);
 async function drawInitial(state){
   const generation=++paintGeneration;
   cancelAnimationFrame(animationFrame);
-  const board=initialBoardForState(state);
+  // Connected means a screen event arrived on the EventSource; before
+  // that, or after an error, show the face only (no wording or arrows).
+  // Filtering here also covers faceboard-ui versions without the
+  // connected argument.
+  const selected=initialBoardForState(state,online);
+  const board=online?selected:{...selected,objects:selected.objects.filter(object=>FACE_ONLY_IDS.has(object.id))};
   if(!preparedInitial.has(board))preparedInitial.set(board,await prepareBoard(board));
   if(generation!==paintGeneration)return;
   paintScene(preparedInitial.get(board),INITIAL_STYLE,true,generation);
@@ -143,4 +149,4 @@ events.addEventListener('screen',event=>{online=true;delete connection.dataset.d
 events.addEventListener('overlay',event=>applyOverlay(JSON.parse(event.data)));
 events.addEventListener('status',event=>{const value=JSON.parse(event.data);if(current?.revision===value.revision){renderStatus(value.face,value.caption);if(!current.screen.board)drawInitial(value.face.state);}});
 events.addEventListener('pressed',event=>{const value=JSON.parse(event.data);if(current?.revision===value.revision){current.pressed=value.pressed;disableButtons();}});
-events.onerror=()=>{online=false;overlayReady=false;connection.dataset.disconnected='true';connection.textContent='接続が切れました。再接続中…';disableButtons();disableControls();};
+events.onerror=()=>{online=false;overlayReady=false;connection.dataset.disconnected='true';connection.textContent='接続が切れました。再接続中…';disableButtons();disableControls();drawInitial(current?.screen.face.state??'idle');};

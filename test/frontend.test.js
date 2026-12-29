@@ -53,7 +53,10 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   await import('../public/app.js');
   resizeHandler(); // initial Canvas already exists
   await flush();
-  assert(calls.some(x=>x[0]==='text'&&x[1]==='待機中'),'the initial board must render before any SSE screen');
+  assert(calls.some(x=>x[0]==='ellipse'),'the face must render before any SSE screen');
+  assert(!calls.some(x=>x[0]==='text'),'disconnected: face only, no wording or arrows');
+  sse.onerror();await flush();
+  assert(!calls.some(x=>x[0]==='text'),'still disconnected: face only');
   calls.length=0;
   const face={expression:'normal',state:'idle'};
   const base={id:'a',layout:'face',face,caption:'',board:null,buttons:[]};
