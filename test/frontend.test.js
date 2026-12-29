@@ -77,6 +77,17 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   sse.emit('overlay',{caption:'字幕',buttons:[{id:'microphone',label:'マイク',enabled:false,icon:'microphone'}],revision:'speaking-overlay'});
   await flush();
   assert(calls.some(x=>x[0]==='text'&&x[1]==='お話ししています'),'overlay caption updates must not revert speaking to face-only idle');
+  const callButtons=[{id:'microphone',label:'×',enabled:true}];
+  sse.emit('overlay',{caption:null,buttons:callButtons,avatar:null,revision:'call-listening'});
+  await flush();
+  assert.equal(els['face-state'].textContent,'speaking');
+  const lipAvatar={schema:2,demo:true,orientation:'landscape',objects:[{id:'lip',type:'ellipse',x:200,y:100,w:100,h:100,color:'#112233'}]};
+  sse.emit('overlay',{caption:'発話',buttons:callButtons,avatar:lipAvatar,revision:'call-talking'});
+  await flush();
+  assert.equal(els['mini-board'].hidden,false);
+  sse.emit('overlay',{caption:null,buttons:callButtons,avatar:null,revision:'call-listening'});
+  await flush();
+  assert.equal(els['mini-board'].hidden,true);
   calls.length=0;
   sse.onerror();await flush();
   assert(calls.some(x=>x[0]==='text'&&x[1]==='お話ししています'),'face-only is only for disconnected idle, not speaking');

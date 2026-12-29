@@ -219,3 +219,46 @@ test('real Chromium: persistent controls and caption survive all board changes i
   assert.equal(await page.locator('#persistent-controls').isVisible(),false);
   assert.deepEqual(errors,[]);
 });
+
+
+test('real Chromium: persistent call mouth moves only during assistant playback',async t=>{
+  const app=createFaceboard();
+  app.server.listen(0,'127.0.0.1');await once(app.server,'listening');
+  t.after(()=>app.close());
+  const base='http://127.0.0.1:'+app.server.address().port;
+  const post=async(route,data)=>fetch(base+route,{method:'POST',headers:{'Content-Type':'application/json','X-Faceboard':'1'},body:JSON.stringify(data)});
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1280,height:720}});
+  await page.goto(base);
+  await page.waitForFunction(()=>document.querySelector('#connection').textContent==='');
+  const id=(await(await fetch(base+'/state')).json()).screen.id;
+  const sample=({previous,mode}={})=>{
+    const c=document.querySelector('#board'),sx=c.width/1200,sy=c.height/675;
+    const pixels=c.getContext('2d').getImageData(Math.floor(550*sx),Math.floor(289*sy),Math.ceil(100*sx),Math.ceil(55*sy)).data;
+    let hash=2166136261;
+    for(const v of pixels)hash=Math.imul(hash^v,16777619)>>>0;
+    if(mode==='same')return hash===previous;
+    if(mode==='different')return hash!==previous;
+    return hash;
+  };
+  await page.waitForFunction(()=>{const c=document.querySelector('#board');return c.width>0&&c.getContext('2d').getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data[3]===255;});
+  const idle=await page.evaluate(sample);
+  assert.equal((await post('/overlay',{buttons:[{id:'microphone',label:'×',enabled:false}],avatar:null})).status,200);
+  await page.getByRole('button',{name:'×',exact:true}).waitFor();
+  assert.equal((await post('/status',{id,face:{state:'speaking'},caption:'通話中'})).status,200);
+  await page.waitForFunction(()=>document.querySelector('#face-state').textContent==='speaking');
+  await page.waitForFunction(sample,{previous:idle,mode:'same'});
+  await page.waitForTimeout(650);
+  assert.equal(await page.evaluate(sample),idle,'closed mouth while connecting/listening');
+  const avatar={schema:2,demo:true,orientation:'landscape',objects:[{id:'shape',type:'ellipse',x:350,y:90,w:500,h:500,color:'#112233'}]};
+  assert.equal((await post('/overlay',{avatar})).status,200);
+  await page.waitForFunction(sample,{previous:idle,mode:'different'});
+  const moving=await page.evaluate(sample);
+  await page.waitForFunction(sample,{previous:moving,mode:'different'});
+  assert.equal((await post('/overlay',{avatar:null})).status,200);
+  await page.waitForFunction(sample,{previous:idle,mode:'same'});
+  await page.waitForTimeout(650);
+  assert.equal(await page.evaluate(sample),idle,'closed mouth after playback stops');
+  assert.equal(await page.locator('#face-state').textContent(),'speaking','call remains connected');
+});
