@@ -373,3 +373,26 @@ test('avatar uses validated Board JSON and does not alter controls or screen',as
   assert.equal((await stream.next())[1].avatar,null);
   assert.deepEqual(await(await get('/state')).json(),current);
 });
+
+test('notice is a short one-shot event independent of screen and overlay',async t=>{
+  const {base,post,get}=await setup(t);
+  const stream=await sse(base);t.after(stream.close);
+  const before=await stream.next(),overlay=await stream.next();
+  assert.equal((await get('/notice')).status,404);
+  for(const invalid of [null,[],{}, {other:'x'}, {text:'x',other:1}, {text:1},{text:' '},{text:'x'.repeat(121)}]){
+    assert.equal((await post('/notice',invalid)).status,400);
+  }
+  assert.equal((await post('/notice',{text:'test'},{'X-Faceboard':'0'})).status,403);
+  for(const text of ['音量 85%','音量 85%']){
+    assert.deepEqual(await (await post('/notice',{text})).json(),{ok:true});
+    const [event,notice]=await stream.next();
+    assert.equal(event,'notice');assert.equal(notice.text,text);
+    assert.ok(notice.expiresAt>Date.now()&&notice.expiresAt<=Date.now()+2000);
+  }
+  assert.deepEqual(await (await get('/state')).json(),before[1]);
+  assert.deepEqual(await (await get('/overlay')).json(),overlay[1]);
+  const reconnect=await sse(base);t.after(reconnect.close);
+  assert.deepEqual(await reconnect.next(),before);assert.deepEqual(await reconnect.next(),overlay);
+  await post('/overlay',{caption:'new'});
+  assert.equal((await reconnect.next())[0],'overlay');
+});

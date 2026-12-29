@@ -82,6 +82,19 @@ function recentPhrase(text){
 }
 const LIVE_CAPTION_TIMEOUT_MS=5000;
 let lastLiveCaption=null,captionTimer,captionExpired=false;
+let notice='',noticeTimer,connectionEpoch=0;
+function clearNotice(){
+  clearTimeout(noticeTimer);
+  notice='';
+  renderCaption();
+}
+function showNotice({text,expiresAt}){
+  clearTimeout(noticeTimer);
+  const remaining=expiresAt-Date.now();
+  notice=remaining>0?text:'';
+  if(remaining>0)noticeTimer=setTimeout(clearNotice,remaining);
+  renderCaption();
+}
 function renderCaption(){
   const raw=overlay.caption;
   // Only fresh transcript text extends the display time. Avatar,
@@ -96,12 +109,15 @@ function renderCaption(){
     },LIVE_CAPTION_TIMEOUT_MS);
   }
   const live=String(raw!==null);
-  const text=raw===null?screenCaption:captionExpired?'':recentPhrase(raw);
+  const text=connection.textContent||notice||(raw===null?screenCaption:captionExpired?'':recentPhrase(raw));
+  // The hidden status region announces connection changes once; avoid duplicate announcements.
+  captionEl.ariaLive=connection.textContent?'off':'polite';
   // Rewriting the same caption on every overlay/status event made
   // it blink and sway (ピロピロ); touch the DOM only on change.
   if(captionEl.dataset.live!==live)captionEl.dataset.live=live;
   if(captionEl.textContent!==text)captionEl.textContent=text;
 }
+function setConnection(text){connection.textContent=text;renderCaption();}
 function renderStatus(face,caption) {
   currentFaceState=face.state;stateEl.textContent=face.state;screenCaption=caption;renderCaption();
 }
@@ -151,12 +167,14 @@ function applyOverlay(next) {
 }
 async function pressControl(id,revision){
   if(!online||!overlayReady||overlayInFlight||overlay.revision!==revision||!overlay.buttons.some(item=>item.id===id&&item.enabled))return;
+  const epoch=connectionEpoch;
   overlayInFlight=true;disableControls();
   try{
     const response=await fetch('/overlay/press',{method:'POST',headers:{'Content-Type':'application/json','X-Faceboard':'1'},body:JSON.stringify({id,revision})});
     if(!response.ok)throw Error('操作できませんでした');
     if(overlay.revision===revision)overlay.buttons=overlay.buttons.map(item=>item.id===id?{...item,enabled:false}:item);
-  }catch{connection.textContent='操作を確認できません。再接続をお待ちください。';}
+    if(connection.textContent==='操作を確認できません。再接続をお待ちください。')setConnection('');
+  }catch{if(online&&epoch===connectionEpoch)setConnection('操作を確認できません。再接続をお待ちください。');}
   finally{overlayInFlight=false;disableControls();}
 }
 function apply(snapshot){
@@ -174,20 +192,24 @@ function apply(snapshot){
 }
 async function press(buttonId,screenId,revision){
   if(!online||inFlight||current?.pressed||current?.revision!==revision)return;
+  const epoch=connectionEpoch;
   inFlight=true;disableButtons();
   try{
     const response=await fetch('/press',{method:'POST',headers:{'Content-Type':'application/json','X-Faceboard':'1'},body:JSON.stringify({buttonId,screenId,revision})});
     if(!response.ok)throw Error('回答できませんでした');
     if(current?.revision===revision)current.pressed={screenId,buttonId};
-  }catch{connection.textContent='回答を確認できません。再接続をお待ちください。';}
+    if(connection.textContent==='回答を確認できません。再接続をお待ちください。')setConnection('');
+  }catch{if(online&&epoch===connectionEpoch)setConnection('回答を確認できません。再接続をお待ちください。');}
   finally{inFlight=false;disableButtons();}
 }
 // Draw the initial board before connecting to the server.
 drawInitial('idle');
+renderCaption();
 globalThis.addEventListener('resize',()=>{repaint();repaintMini();});
 const events=new EventSource('/events');
 events.addEventListener('screen',event=>{online=true;delete connection.dataset.disconnected;connection.textContent='';apply(JSON.parse(event.data));disableControls();});
+events.addEventListener('notice',event=>showNotice(JSON.parse(event.data)));
 events.addEventListener('overlay',event=>applyOverlay(JSON.parse(event.data)));
 events.addEventListener('status',event=>{const value=JSON.parse(event.data);if(current?.revision===value.revision){renderStatus(value.face,value.caption);if(!current.screen.board)drawInitial(value.face.state);}});
 events.addEventListener('pressed',event=>{const value=JSON.parse(event.data);if(current?.revision===value.revision){current.pressed=value.pressed;disableButtons();}});
-events.onerror=()=>{online=false;overlayReady=false;connection.dataset.disconnected='true';connection.textContent='接続が切れました。再接続中…';disableButtons();disableControls();drawInitial(currentFaceState);};
+events.onerror=()=>{connectionEpoch++;online=false;overlayReady=false;connection.dataset.disconnected='true';connection.textContent='接続が切れました。再接続中…';clearNotice();disableButtons();disableControls();drawInitial(currentFaceState);};

@@ -132,7 +132,9 @@ test('real Chromium: face, screen update, click reply, refresh and idle',async t
   await offline.route('**/events',route=>route.abort());
   await offline.goto(base);
   await offline.getByRole('status').filter({hasText:'接続が切れました'}).waitFor();
-  assert.ok(await offline.locator('#connection').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=40));
+  assert.equal(await offline.locator('#caption').textContent(),'接続が切れました。再接続中…');
+  assert.ok(await offline.locator('#connection').evaluate(e=>e.getBoundingClientRect().width<=1&&e.getBoundingClientRect().height<=1));
+  assert.equal(await offline.locator('#caption').getAttribute('aria-live'),'off');
   await assistant(offline,'idle');
   await offline.waitForFunction(()=>{const c=document.querySelector('#board');return Array.from(c.getContext('2d').getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data).join(',')==='248,250,250,255';});
   assert.deepEqual(errors,[]);
@@ -348,4 +350,62 @@ test('real Chromium: persistent call mouth moves only during assistant playback'
   await page.waitForTimeout(650);
   assert.equal(await page.evaluate(sample),closed,'closed mouth after playback stops');
   assert.equal(await page.locator('#face-state').textContent(),'speaking','call remains connected');
+});
+
+test('real Chromium: notice shares the caption and expires without restoring stale text',async t=>{
+  const app=createFaceboard();app.server.listen(0,'127.0.0.1');await once(app.server,'listening');t.after(()=>app.close());
+  const base='http://127.0.0.1:'+app.server.address().port;
+  const post=(route,data)=>fetch(base+route,{method:'POST',headers:{'X-Faceboard':'1','Content-Type':'application/json'},body:JSON.stringify(data)});
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1280,height:720}});
+  await page.goto(base);await page.waitForFunction(()=>document.querySelector('#connection').textContent==='');
+  const caption=page.locator('#caption');
+  const shows=text=>page.waitForFunction(text=>document.querySelector('#caption').textContent===text,text);
+  const buttons=[{id:'microphone',label:'マイク',enabled:true,icon:'microphone'}];
+  await post('/overlay',{caption:'first',buttons});await shows('first');
+  const initialButton=await page.locator('[data-control-id=microphone]').boundingBox();
+  const initialState=await (await fetch(base+'/state')).json();
+  await post('/notice',{text:'音量 85%'});await shows('音量 85%');
+  assert.equal(await caption.count(),1);
+  assert.deepEqual(await page.locator('[data-control-id=microphone]').boundingBox(),initialButton);
+  await post('/overlay',{caption:'latest'});await shows('音量 85%');
+  await page.waitForTimeout(1100);
+  await post('/notice',{text:'音量 85%'});await page.waitForTimeout(1100);await shows('音量 85%');
+  await shows('latest');assert.deepEqual(await (await fetch(base+'/state')).json(),initialState);
+  await page.waitForTimeout(1800);
+  await post('/notice',{text:'消音'});await shows('消音');
+  await shows('');
+  await post('/notice',{text:'音量 60%'});await shows('音量 60%');
+  await page.reload();await page.waitForFunction(()=>document.querySelector('#connection').textContent==='');
+  assert.notEqual(await caption.textContent(),'音量 60%');
+});
+
+test('real Chromium: disconnected status wins over notice and expired speech in the same caption',async t=>{
+  const app=createFaceboard();app.server.listen(0,'127.0.0.1');await once(app.server,'listening');t.after(()=>app.close());
+  let stream;app.server.on('request',(req,res)=>{if(req.url==='/events')stream=res;});
+  const base='http://127.0.0.1:'+app.server.address().port;
+  const post=(route,data)=>fetch(base+route,{method:'POST',headers:{'X-Faceboard':'1','Content-Type':'application/json'},body:JSON.stringify(data)});
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1200,height:675}});
+  await page.goto(base);await page.waitForFunction(()=>document.querySelector('#connection').textContent==='');
+  const shows=text=>page.waitForFunction(text=>document.querySelector('#caption').textContent===text,text);
+  const mic=page.locator('[data-control-id=microphone]');
+  await post('/overlay',{caption:'old speech',buttons:[{id:'microphone',label:'マイク',enabled:true,icon:'microphone'}]});await shows('old speech');
+  const healthyBox=await mic.boundingBox();
+  await post('/notice',{text:'音量 85%'});await shows('音量 85%');
+  let release;const gate=new Promise(r=>release=r);
+  await page.route('**/events',async route=>{await gate;await route.continue();});
+  try {
+    stream.end();await shows('接続が切れました。再接続中…');
+    assert.equal(await mic.isDisabled(),true);
+    assert.deepEqual(await mic.boundingBox(),healthyBox);
+    assert.ok(await page.locator('#connection').evaluate(e=>e.getBoundingClientRect().width<=1&&e.getBoundingClientRect().height<=1));
+    await page.waitForTimeout(5200);
+    await shows('接続が切れました。再接続中…');
+  }finally{release();}
+  await page.waitForFunction(()=>document.querySelector('#connection').textContent==='');
+  await page.waitForFunction(()=>!document.querySelector('[data-control-id=microphone]').disabled);
+  await shows('');
+  await post('/overlay',{caption:'fresh speech'});await shows('fresh speech');
+  assert.equal(await page.locator('#caption').getAttribute('aria-live'),'polite');
 });

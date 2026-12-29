@@ -149,7 +149,7 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   assert.equal(els['face-state'].textContent,'speaking');assert.equal(els.caption.textContent,'Speaking');
   const oldButton=els.buttons.children[0];
   sse.onerror();assert.equal(oldButton.disabled,true);oldButton.handlers.click();
-  assert.equal(els.connection.dataset.disconnected,'true');assert.match(els.connection.textContent,/接続が切れました/);
+  assert.equal(els.connection.dataset.disconnected,'true');assert.match(els.connection.textContent,/接続が切れました/);assert.equal(els.caption.textContent,els.connection.textContent);assert.equal(els.caption.ariaLive,'off');
   els.board.clientWidth=0;els.board.clientHeight=0;
   sse.emit('screen',{...snapshot,revision:'r2',screen:{...screen,board:{orientation:'landscape',objects:[]}}});await flush();
   els.board.clientWidth=1200;els.board.clientHeight=675;
@@ -160,7 +160,7 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   request=(url,options)=>{called++;assert.equal(url,'/press');assert.equal(JSON.parse(options.body).revision,'r2');return new Promise(r=>resolveRequest=r);};
   const currentButton=els.buttons.children[0];currentButton.handlers.click();currentButton.handlers.click();
   assert.equal(called,1);assert.equal(currentButton.disabled,true);
-  resolveRequest({ok:false});await flush();assert.match(els.connection.textContent,/回答を確認できません/);
+  resolveRequest({ok:false});await flush();assert.match(els.connection.textContent,/回答を確認できません/);assert.equal(els.caption.textContent,els.connection.textContent);
   request=async()=>({ok:true});
   currentButton.handlers.click();await flush();assert.equal(currentButton.disabled,true);
   currentButton.handlers.click(); // already pressed
@@ -178,6 +178,13 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   sse.emit('screen',{...snapshot,revision:'r5',screen:{...screen,board:{orientation:'landscape',objects:[]}}});
   finish({ok:true});await flush();
   assert.equal(els.buttons.children[0].disabled,false);
+  // Late request failures cannot replace the disconnected or recovered caption.
+  request=()=>new Promise(r=>finish=r);
+  els.buttons.children[0].handlers.click();sse.onerror();finish({ok:false});await flush();
+  assert.equal(els.caption.textContent,'接続が切れました。再接続中…');
+  sse.emit('screen',{...snapshot,revision:'r5a'});
+  els.buttons.children[0].handlers.click();sse.onerror();sse.emit('screen',{...snapshot,revision:'r5'});finish({ok:false});await flush();
+  assert.equal(els.caption.textContent,'Choose');
   const controls=els['persistent-controls'];
   const overlayButtons=[{id:'a',label:'Action',enabled:true,icon:'microphone'},{id:'b',label:'Other',enabled:false}];
   sse.emit('overlay',{caption:'Persistent',buttons:overlayButtons,revision:'o1'});
@@ -213,6 +220,19 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   sse.emit('status',{revision:'r5',face,caption:'Fallback'});
   assert.equal(els.caption.textContent,'Updated');
   assert.equal(els.buttons.children[0],answer);
+  sse.emit('notice',{text:'音量 85%',expiresAt:Date.now()+2000});
+  assert.equal(els.caption.textContent,'音量 85%');
+  t.mock.timers.tick(1000);
+  sse.emit('overlay',{caption:'New speech',buttons:overlayButtons,revision:'o1'});
+  assert.equal(els.caption.textContent,'音量 85%');
+  sse.emit('notice',{text:'音量 85%',expiresAt:Date.now()+2000});
+  t.mock.timers.tick(1100);assert.equal(els.caption.textContent,'音量 85%');
+  t.mock.timers.tick(1000);assert.equal(els.caption.textContent,'New speech');
+  sse.emit('notice',{text:'stale',expiresAt:Date.now()-1});assert.equal(els.caption.textContent,'New speech');
+  t.mock.timers.tick(2100);
+  sse.emit('notice',{text:'消音',expiresAt:Date.now()+2000});
+  t.mock.timers.tick(2000);assert.equal(els.caption.textContent,'');
+  sse.emit('overlay',{caption:'Updated',buttons:overlayButtons,revision:'o1'});
   t.mock.timers.tick(4000);
   sse.emit('overlay',{caption:'Updated',buttons:overlayButtons,revision:'o1'});
   assert.equal(els.caption.textContent,'Updated');
@@ -241,7 +261,7 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   request=(url,options)=>{assert.equal(url,'/overlay/press');assert.deepEqual(JSON.parse(options.body),{id:'a',revision:'o2'});controlCalls++;return new Promise(r=>finishControl=r);};
   const second=controls.children[0];second.handlers.click();second.handlers.click();
   assert.equal(controlCalls,1);assert.equal(second.disabled,true);
-  finishControl({ok:false});await flush();assert.match(els.connection.textContent,/操作を確認できません/);
+  finishControl({ok:false});await flush();assert.match(els.connection.textContent,/操作を確認できません/);assert.equal(els.caption.textContent,els.connection.textContent);
   second.handlers.click();finishControl({ok:true});await flush();assert.equal(second.disabled,true);
   second.handlers.click();
   sse.emit('overlay',{caption:null,buttons:overlayButtons,revision:'o3'});
@@ -250,6 +270,11 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   controls.children[0].handlers.click();
   sse.emit('overlay',{caption:'New',buttons:overlayButtons,revision:'o4'});
   finishControl({ok:true});await flush();assert.equal(controls.children[0].disabled,false);
+  controls.children[0].handlers.click();sse.onerror();finishControl({ok:false});await flush();
+  assert.equal(els.caption.textContent,'接続が切れました。再接続中…');
+  sse.emit('screen',{...snapshot,revision:'r6'});sse.emit('overlay',{caption:'New',buttons:overlayButtons,revision:'o4a'});
+  controls.children[0].handlers.click();sse.onerror();sse.emit('screen',{...snapshot,revision:'r6'});sse.emit('overlay',{caption:'New',buttons:overlayButtons,revision:'o4a'});finishControl({ok:false});await flush();
+  assert.equal(els.caption.textContent,'New');
   sse.emit('overlay',{caption:null,buttons:[{id:'x',label:'×',enabled:true}],revision:'o4b'});
   assert.equal(controls.children[0].textContent,'×');
   assert.equal(controls.children[0].dataset.icon,'close');

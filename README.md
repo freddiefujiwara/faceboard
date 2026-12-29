@@ -139,3 +139,22 @@ can coexist later without changing Board JSON or the local transport.
 ## License
 
 [MIT](LICENSE).
+
+### Short notice
+
+Send a short notice to the same caption area. It shows for two seconds.
+A new notice replaces the old one. The current caption continues to update
+and comes back if it has not expired. A notice is never saved or replayed.
+
+```sh
+curl -X POST http://127.0.0.1:2525/notice \
+  -H 'X-Faceboard: 1' -H 'Content-Type: application/json' \
+  -d '{"text":"音量 85%"}'
+```
+
+The text can have up to 120 characters. Faceboard does not read or change
+device volume. The device sends its real volume as text.
+
+Connection messages also use the same caption area. Connection errors take
+priority over a notice or spoken text. The status is still read by a screen
+reader. When the connection returns, the current caption is shown again.
