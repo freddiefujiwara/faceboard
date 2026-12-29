@@ -141,6 +141,18 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   assert.equal(els.caption.textContent,'い'.repeat(8));
   sse.emit('overlay',{caption:'！？',buttons:overlayButtons,revision:'o1'});
   assert.equal(els.caption.textContent,'！？');
+  // Repeated sentences never double up, and re-emitting the same
+  // caption does not rewrite the DOM (ピロピロ / left-right sway).
+  sse.emit('overlay',{caption:'100。100。',buttons:overlayButtons,revision:'o1'});
+  assert.equal(els.caption.textContent,'100。');
+  sse.emit('overlay',{caption:'わかりわかり',buttons:overlayButtons,revision:'o1'});
+  assert.equal(els.caption.textContent,'わかり');
+  let captionWrites=0,currentCaption=els.caption.textContent;
+  Object.defineProperty(els.caption,'textContent',{get:()=>currentCaption,set:v=>{captionWrites++;currentCaption=v;}});
+  sse.emit('overlay',{caption:'わかりわかり',buttons:overlayButtons,revision:'o1'});
+  sse.emit('status',{revision:'r5',face,caption:'Fallback'});
+  assert.equal(captionWrites,0);
+  assert.equal(els.caption.textContent,'わかり');
   assert.equal(controls.children[1].disabled,true);
   const first=controls.children[0];
   sse.emit('overlay',{caption:'Updated',buttons:overlayButtons,revision:'o1'});
