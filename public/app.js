@@ -37,7 +37,9 @@ const FACE_ONLY_IDS=new Set(['background','surface','halo','shadow','face','left
 // A persistent call stays in the speaking state until it ends, but the
 // avatar overlay is present only while audible assistant PCM is playing.
 const callBoard=initialBoardForState('speaking',true);
-const closedMouth=initialBoardForState('idle',true).objects.find(item=>item.id==='mouth');
+// The sleeping face can have its own subtle mouth animation. Keep the
+// listening-in-call mouth still even when that idle design is animated.
+const {animation:idleMouthAnimation,...closedMouth}=initialBoardForState('idle',true).objects.find(item=>item.id==='mouth');
 const listeningBoard={...callBoard,objects:callBoard.objects.map(item=>item.id==='mouth'?closedMouth:item)};
 const isListeningCall=({buttons,avatar})=>!avatar&&buttons.some(button=>button.id==='microphone'&&button.label==='×');
 async function drawInitial(state){
