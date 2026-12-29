@@ -34,6 +34,12 @@ function paintScene(scene,style,animate,generation){
   paint(started);
 }
 const FACE_ONLY_IDS=new Set(['background','surface','halo','shadow','face','left-eye','right-eye','left-cheek','right-cheek','mouth']);
+// A persistent call stays in the speaking state until it ends, but the
+// avatar overlay is present only while audible assistant PCM is playing.
+const callBoard=initialBoardForState('speaking',true);
+const closedMouth=initialBoardForState('idle',true).objects.find(item=>item.id==='mouth');
+const listeningBoard={...callBoard,objects:callBoard.objects.map(item=>item.id==='mouth'?closedMouth:item)};
+const isListeningCall=({buttons,avatar})=>!avatar&&buttons.some(button=>button.id==='microphone'&&button.label==='×');
 async function drawInitial(state){
   const generation=++paintGeneration;
   cancelAnimationFrame(animationFrame);
@@ -41,11 +47,12 @@ async function drawInitial(state){
   // that, or after an error, show the face only (no wording or arrows).
   // Filtering here also covers faceboard-ui versions without the
   // connected argument.
-  const selected=initialBoardForState(state,online);
+  const selected=online&&state==='speaking'&&isListeningCall(overlay)?listeningBoard:initialBoardForState(state,online);
   const board=online||state!=='idle'?selected:{...selected,objects:selected.objects.filter(object=>FACE_ONLY_IDS.has(object.id))};
   if(!preparedInitial.has(board))preparedInitial.set(board,await prepareBoard(board));
   if(generation!==paintGeneration)return;
-  paintScene(preparedInitial.get(board),INITIAL_STYLE,true,generation);
+  const scene=preparedInitial.get(board);
+  paintScene(scene,INITIAL_STYLE,scene.board.objects.some(item=>item.animation),generation);
 }
 async function draw(board){
   const generation=++paintGeneration;
