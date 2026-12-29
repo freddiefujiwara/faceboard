@@ -122,7 +122,8 @@ test('2. SSE disconnect: reconnects after a server restart and a tab reload, res
   const banner = page.getByRole('status').filter({hasText:'接続が切れました'});
   await banner.waitFor();
   assert.equal(await page.getByRole('button', {name:'はい', exact:true}).isDisabled(), true, 'buttons must be disabled while offline');
-  assert.equal(await caption(page), '再起動しても残る質問', 'the last screen stays visible while offline');
+  assert.equal(await caption(page), '接続が切れました。再接続中…', 'connection status replaces the caption while offline');
+  assert.equal(await page.locator('#caption').getAttribute('aria-live'),'off');
   assertInside(await layoutReport(page), 'offline banner');
 
   const second = await start(t, {stateFile}, port);

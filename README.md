@@ -148,3 +148,7 @@ curl -X POST http://127.0.0.1:2525/notice \
 
 The text can have up to 120 characters. Faceboard does not read or change
 device volume. The device sends its real volume as text.
+
+Connection messages also use the same caption area. Connection errors take
+priority over a notice or spoken text. The status is still read by a screen
+reader. When the connection returns, the current caption is shown again.

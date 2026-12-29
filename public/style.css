@@ -40,8 +40,7 @@ button:disabled{opacity:.5;cursor:default}
 button:focus-visible{outline:4px solid #111;outline-offset:3px}
 #screen[data-has-buttons=true] #caption:not([data-live=true]){font-size:clamp(24px,4vw,54px);font-weight:750}
 #screen[data-has-buttons=true] #buttons button{min-height:clamp(52px,9vh,96px);min-width:clamp(88px,15vw,220px);font-size:clamp(22px,3.2vw,46px);overflow-wrap:anywhere;max-width:100%}
-#connection{position:fixed;z-index:2;right:12px;top:0;color:#111;background:#fff;font-size:14px;pointer-events:none}
-#connection:empty{display:none}
-#connection[data-disconnected]{inset:max(12px,4vh) 12px auto;margin:0 auto;width:fit-content;max-width:calc(100% - 24px);padding:clamp(12px,3vw,30px);border:4px solid #111;border-radius:16px;box-shadow:0 5px 24px #0004;font-size:clamp(24px,5vw,68px);font-weight:800;text-align:center;overflow-wrap:anywhere}
+/* The connection status is announced, but painted in the existing caption only. */
+#connection{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
-@media(forced-colors:active){button,#connection[data-disconnected]{border:2px solid ButtonText}button:focus-visible{outline-color:Highlight}}
+@media(forced-colors:active){button{border:2px solid ButtonText}button:focus-visible{outline-color:Highlight}}

@@ -306,6 +306,7 @@ test('7. a delayed first SSE screen never shows an old HTML face or a blank Canv
     assert.equal(await page.locator('#face, .avatar, .eyes, .mouth').count(), 0);
     assert.equal(await page.getByRole('region', {name:'Assistant'}).count(), 1);
     assert.equal(await page.locator('#connection').textContent(), '接続中…');
+    assert.equal(await page.locator('#caption').textContent(), '接続中…');
     // The idle design paints this center color before receiving any server data.
     await waitForBoard(page, [1200, 675], [[600, 337]], [[248, 250, 250, 255]], 'startup');
     await waitForCrispCanvas(page, 'startup');
