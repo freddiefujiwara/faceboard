@@ -106,11 +106,14 @@ test('real Chromium: persistent controls and caption survive all board changes i
   await page.goto(base);
   await page.waitForFunction(()=>document.querySelector('#connection').textContent==='');
   assert.equal(await page.locator('#persistent-controls button').count(),0);
-  const buttons=[{id:'talk',label:'Talk',enabled:true}];
+  const buttons=[{id:'talk',label:'Talk',enabled:true,icon:'microphone'}];
   const first=await(await post('/overlay',{buttons,caption:'Persistent text'})).json();
   const control=page.getByRole('button',{name:'Talk'});
   await control.waitFor();
   assert.equal(await page.locator('#caption').textContent(),'Persistent text');
+  assert.equal(await control.textContent(),'');
+  assert.equal(await control.getAttribute('data-icon'),'microphone');
+  assert.equal(await control.evaluate(e=>getComputedStyle(e,'::before').maskImage.includes('data:image/svg+xml')),true);
   const payload=JSON.parse(await readFile(new URL('../examples/yes-no.json',import.meta.url),'utf8'));
   const published=await(await post('/screen',payload)).json();
   const yes=page.getByRole('button',{name:'はい',exact:true});
@@ -127,7 +130,7 @@ test('real Chromium: persistent controls and caption survive all board changes i
   for(const [width,height] of [[1280,720],[390,844],[844,390]]){
     await page.setViewportSize({width,height});
     const box=await control.boundingBox(),answer=await yes.boundingBox();
-    assert.ok(box.width>=44&&box.height>=44);
+    assert.equal(box.width,44);assert.equal(box.height,44);
     assert.ok(width-box.x-box.width<=16&&height-box.y-box.height<=16);
     assert.ok(box.y>=answer.y+answer.height,'controls do not overlap answers');
     assert.equal(await page.locator('#caption').textContent(),'New text');
@@ -149,6 +152,13 @@ test('real Chromium: persistent controls and caption survive all board changes i
     assert.ok(a.x>=0&&a.x<=16&&height-a.y-a.height<=16);
     assert.ok(a.x+a.width<=c.x&&c.x+c.width<=b.x,'three zones do not overlap');
     assert.ok(await yes.isEnabled());
+    const latest='新しいフレーズです';
+    await post('/overlay',{caption:'とても長い字幕の古い文。'.repeat(30)+latest});
+    await page.getByText(latest,{exact:true}).waitFor();
+    const captionBox=await page.locator('#caption').evaluate(e=>({h:e.clientHeight,scroll:e.scrollHeight,overflow:getComputedStyle(e).overflow,font:parseFloat(getComputedStyle(e).fontSize)}));
+    assert.ok(captionBox.font<=22&&captionBox.scroll<=captionBox.h&&captionBox.overflow==='hidden');
+    await post('/overlay',{caption:'New text'});
+    await page.getByText('New text',{exact:true}).waitFor();
   }
   // Reduced-motion clients receive the same avatar without animation.
   const reduced=await browser.newPage({reducedMotion:'reduce'});
