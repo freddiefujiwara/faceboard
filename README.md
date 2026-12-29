@@ -55,16 +55,17 @@ applying the upstream validator's stricter image cap to user boards.
 An adapter can keep controls and a caption on every screen. Faceboard does
 not add voice controls by itself. Each button has a text label and a unique
 ID. Use short labels so the controls fit in the lower-right corner.
+For an icon-only microphone, use `{id:"microphone",label:"マイク",enabled:true,icon:"microphone"}` in the overlay buttons, not the screen answer buttons. The label is the accessible name; the button draws a microphone without emoji fonts.
 
 - `GET /overlay` returns `{caption,buttons,avatar,revision}`.
 - `POST /overlay` updates only the supplied fields. Set `caption` to a string
   (up to 2,000 characters) to show it on every screen. Set it to `""` to hide
-  the caption, or `null` to use the current screen caption.
+  the caption, or `null` to use the current screen caption. Send cumulative text or short phrases. The overlay shows the latest short phrase (up to 24 Unicode characters), not a scrolling transcript. The complete current value remains in GET /overlay.
 - Set `avatar` to a Board JSON v1 or v2 board to show a small drawing in
   the lower-left corner. It uses a transparent canvas and supports Board
   JSON animations. Set it to `null` to hide it. Faceboard has no default
   avatar drawing.
-- Set `buttons` to an array of up to six `{id,label,enabled}` objects. Use
+- Set `buttons` to an array of up to six `{id,label,enabled}` objects with optional `icon: "microphone"`. Use
   unique IDs of 1–40 letters, digits, underscores or hyphens. Labels are
   1–120 characters. Set `enabled` to true or false. Use `[]` to remove all
   persistent controls.
