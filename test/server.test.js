@@ -270,7 +270,7 @@ test('persistent overlay is independent of screen, answer and caption status',as
 test('overlay validates strict patches and uses the common security controls',async t=>{
   const {post,get}=await setup(t);
   const empty=await(await get('/overlay')).json();
-  for(const input of [null,[],{unexpected:1},{avatar:1},{avatar:{schema:2,demo:true,objects:[{}]}},{caption:1},{caption:'x'.repeat(2001)},{buttons:null},{buttons:Array(7).fill({})},{buttons:[null]},{buttons:[{id:'a',label:'a',enabled:true,exec:'x'}]},{buttons:[{id:'a',label:' ',enabled:true}]},{buttons:[{id:'a',label:'a'}]},{buttons:[{id:'a',label:'x'.repeat(121),enabled:true}]},{buttons:[{id:'a!',label:'a',enabled:true}]},{buttons:[{id:'a',label:'a',enabled:true},{id:'a',label:'b',enabled:false}]}]){
+  for(const input of [null,[],{unexpected:1},{avatar:1},{avatar:{schema:2,demo:true,objects:[{}]}},{caption:1},{caption:'x'.repeat(2001)},{buttons:null},{buttons:Array(7).fill({})},{buttons:[null]},{buttons:[{id:'a',label:'a',enabled:true,exec:'x'}]},{buttons:[{id:'a',label:'a',enabled:true,icon:'<svg>'}]},{buttons:[{id:'a',label:' ',enabled:true}]},{buttons:[{id:'a',label:'a'}]},{buttons:[{id:'a',label:'x'.repeat(121),enabled:true}]},{buttons:[{id:'a!',label:'a',enabled:true}]},{buttons:[{id:'a',label:'a',enabled:true},{id:'a',label:'b',enabled:false}]}]){
     assert.equal((await post('/overlay',input)).status,400,JSON.stringify(input).slice(0,100));
   }
   assert.deepEqual(await(await post('/overlay',{})).json(),empty);
@@ -352,7 +352,7 @@ test('overlay and queued actions do not survive server process restart',async t=
 test('avatar uses validated Board JSON and does not alter controls or screen',async t=>{
   const {base,post,get}=await setup(t);
   const stream=await sse(base);t.after(stream.close);await stream.next();await stream.next();
-  const buttons=[{id:'control',label:'Control',enabled:true}];
+  const buttons=[{id:'control',label:'Control',enabled:true,icon:'microphone'}];
   const first=await(await post('/overlay',{buttons})).json();await stream.next();
   const avatar={schema:2,demo:true,orientation:'landscape',objects:[{id:'shape',type:'ellipse',x:300,y:100,w:300,h:300,color:'#112233',animation:{durationMs:1000,iterations:'infinite',keyframes:[{t:0,scaleY:1},{t:1000,scaleY:0.5}]}}]};
   const snapshot=await(await post('/overlay',{avatar})).json();

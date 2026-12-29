@@ -12,24 +12,27 @@ body{margin:0;overflow:hidden;overscroll-behavior:none}
    pointer; only the buttons do, so the Canvas stays reachable. */
 #overlay{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));pointer-events:none}
 #caption{margin:0;text-align:center;font-size:clamp(18px,3vw,34px);white-space:pre-wrap;overflow-wrap:anywhere;max-width:min(100%,1100px);max-height:20vh;overflow:auto}
+#caption[data-live=true]{font-size:clamp(14px,1.75vw,22px);font-weight:500;line-height:1.35;max-height:3.3em;overflow:hidden;white-space:normal;overflow-wrap:anywhere}
 #caption:empty{display:none}
 #caption:not(:empty){background:rgb(255 255 255/.92);padding:.3em .7em;border-radius:12px;box-shadow:0 .2rem 1rem #0002}
 #buttons{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;max-width:100%;pointer-events:none}
 #buttons:empty{display:none}
 #mini-board{display:block;width:clamp(90px,15vw,160px);aspect-ratio:16/9;align-self:flex-start;pointer-events:none}
 #mini-board[hidden]{display:none}
-#overlay:has(#mini-board:not([hidden])){display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:end;align-items:end}
-#overlay:has(#mini-board:not([hidden])) #buttons{grid-column:1/-1;grid-row:1;justify-self:center}
-#overlay:has(#mini-board:not([hidden])) #mini-board{grid-column:1;grid-row:2;align-self:end}
-#overlay:has(#mini-board:not([hidden])) #caption{grid-column:2;grid-row:2;justify-self:center;max-width:100%}
-#overlay:has(#mini-board:not([hidden])) #persistent-controls{grid-column:3;grid-row:2;align-self:end;max-width:min(32vw,260px)}
+#overlay:is(:has(#mini-board:not([hidden])),:has(#caption[data-live=true])){display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:end;align-items:end}
+#overlay:is(:has(#mini-board:not([hidden])),:has(#caption[data-live=true])) #buttons{grid-column:1/-1;grid-row:1;justify-self:center}
+#overlay:is(:has(#mini-board:not([hidden])),:has(#caption[data-live=true])) #mini-board{grid-column:1;grid-row:2;align-self:end}
+#overlay:is(:has(#mini-board:not([hidden])),:has(#caption[data-live=true])) #caption{grid-column:2;grid-row:2;justify-self:center;max-width:100%}
+#overlay:is(:has(#mini-board:not([hidden])),:has(#caption[data-live=true])) #persistent-controls{grid-column:3;grid-row:2;align-self:end;max-width:min(32vw,260px)}
 #persistent-controls{display:flex;align-self:flex-end;justify-content:flex-end;flex-wrap:wrap;gap:6px;max-width:100%;pointer-events:none}
 #persistent-controls:empty{display:none}
 #persistent-controls button{min-height:44px;min-width:44px;padding:6px 10px;font-size:clamp(14px,2vw,20px);max-width:100%;overflow-wrap:anywhere}
+#persistent-controls button[data-icon=microphone]{width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid currentColor}
+#persistent-controls button[data-icon=microphone]::before{content:"";width:22px;height:22px;background:currentColor;mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='2' width='6' height='12' rx='3'/%3E%3Cpath d='M5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-4 0h8'/%3E%3C/svg%3E") center / contain no-repeat}
 button{pointer-events:auto;border-radius:12px;background:#f2f2f2;color:#111;border:2px solid #222;padding:14px 26px;font:inherit;font-size:clamp(18px,3vw,28px);font-weight:600;cursor:pointer;min-height:52px;touch-action:manipulation}
 button:disabled{opacity:.5;cursor:default}
 button:focus-visible{outline:4px solid #111;outline-offset:3px}
-#screen[data-has-buttons=true] #caption{font-size:clamp(24px,4vw,54px);font-weight:750}
+#screen[data-has-buttons=true] #caption:not([data-live=true]){font-size:clamp(24px,4vw,54px);font-weight:750}
 #screen[data-has-buttons=true] #buttons button{min-height:clamp(52px,9vh,96px);min-width:clamp(88px,15vw,220px);font-size:clamp(22px,3.2vw,46px);overflow-wrap:anywhere;max-width:100%}
 #connection{position:fixed;z-index:2;right:12px;top:0;color:#111;background:#fff;font-size:14px;pointer-events:none}
 #connection:empty{display:none}
