@@ -1,8 +1,8 @@
 # faceboard
 
 A local display surface for an assistant. No external server, cloud storage or
-authentication service. The only runtime dependency is the Board JSON renderer
-(`board-json`) from npm. Node.js 24+.
+authentication service. It uses `board-json` to draw boards. It loads the
+initial face boards from `faceboard-ui`. Node.js 24+.
 
 ```sh
 npm ci
@@ -34,7 +34,8 @@ layout, face state, caption and up to six button IDs/labels. See the example.
 
 Faceboard 1.0.3 uses one full-screen Canvas. It shows the Board JSON you
 send, or its initial face board if you send no board. The initial face is
-drawn even before the server connection is ready. Captions and answer
+drawn even before the server connection is ready. The face design lives in
+`faceboard-ui`, not in the Faceboard source. Captions and answer
 buttons remain separate HTML overlays.
 
 The legacy layout values (`face`, `content`, `split`) are still accepted.

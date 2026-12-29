@@ -10,11 +10,13 @@ const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 // served under the /board-json/ paths the pages import, so the browser
 // still loads everything from this server under its script-src 'self' policy.
 const boardJsonDir = path.dirname(fileURLToPath(import.meta.resolve('board-json')));
+// Serve only the standalone browser module, not the Node tool entry point.
+const faceboardUiDir = path.dirname(fileURLToPath(import.meta.resolve('faceboard-ui')));
 const js='text/javascript; charset=utf-8';
-const assets = new Map([['/',[path.join(publicDir,'index.html'),'text/html; charset=utf-8']], ['/app.js',[path.join(publicDir,'app.js'),js]], ['/initial-boards.js',[path.join(publicDir,'initial-boards.js'),js]], ['/board-adapter.js',[path.join(publicDir,'board-adapter.js'),js]], ['/style.css',[path.join(publicDir,'style.css'),'text/css; charset=utf-8']],
+const assets = new Map([['/',[path.join(publicDir,'index.html'),'text/html; charset=utf-8']], ['/app.js',[path.join(publicDir,'app.js'),js]], ['/faceboard-ui/initial-boards.mjs',[path.join(faceboardUiDir,'initial-boards.mjs'),js]], ['/board-adapter.js',[path.join(publicDir,'board-adapter.js'),js]], ['/style.css',[path.join(publicDir,'style.css'),'text/css; charset=utf-8']],
   ...['animation','geometry','index','renderer','shapes','validation'].map(name=>['/board-json/'+name+'.mjs',[path.join(boardJsonDir,name+'.mjs'),js]])]);
 const headers = {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
-  'Content-Security-Policy':"default-src 'none'; script-src 'self' 'sha256-ThYYeOBGnWrr8VE7awdQFqz/dF2DZ9EYWhVVn3qZSGU='; style-src 'self'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
+  'Content-Security-Policy':"default-src 'none'; script-src 'self' 'sha256-l9vNOg6UxKIKu0Rb8Myv8xTQ9EhKfruEzjiXiZveTyU='; style-src 'self'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
 const httpError = (status, message) => Object.assign(new Error(message), {status});
 function json(res, status, value) {
   if (res.destroyed || res.writableEnded) return;

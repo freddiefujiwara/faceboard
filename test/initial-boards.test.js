@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {idleBoard,speakingBoard,initialBoardForState} from '../public/initial-boards.js';
+import {idleBoard,speakingBoard,initialBoardForState} from 'faceboard-ui';
 import {validateBoard} from 'board-json';
 
 test('04A1 confirmed idle/speaking boards are valid schema 2 designs',()=>{

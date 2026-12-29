@@ -1,6 +1,6 @@
 import {prepareBoard,renderBoard} from 'board-json';
 import {prepareUserBoard} from './board-adapter.js';
-import {initialBoardForState} from './initial-boards.js';
+import {initialBoardForState} from 'faceboard-ui';
 const screenEl=document.querySelector('#screen');
 const stateEl=document.querySelector('#face-state');
 const captionEl=document.querySelector('#caption');

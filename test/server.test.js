@@ -79,6 +79,13 @@ test('cross-origin requests and malformed mutations cannot update local screen',
   assert.match(html,/<canvas id="board"/);
   assert.match(html,/id="assistant-status"/);
   assert.doesNotMatch(html,/id="face"|class="avatar"/);
+  assert.match(html,/"faceboard-ui":"\/faceboard-ui\/initial-boards.mjs"/);
+  const ui=await get('/faceboard-ui/initial-boards.mjs');
+  assert.equal(ui.status,200);
+  assert.match(ui.headers.get('content-type'),/javascript/);
+  assert.equal(await ui.text(),await readFile(new URL('./initial-boards.mjs',import.meta.resolve('faceboard-ui')),'utf8'));
+  assert.equal((await get('/initial-boards.js')).status,404);
+  assert.equal((await get('/faceboard-ui/index.mjs')).status,404);
 });
 test('state persists, but button result does not leak across restart',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'faceboard-test-'));t.after(()=>rm(dir,{recursive:true,force:true}));
