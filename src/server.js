@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { MAX_BYTES, idleScreen, normalizeScreen, updateStatus } from './schema.js';
+import { MAX_BYTES, idleScreen, normalizeScreen, updateStatus, normalizeOverlayPatch } from './schema.js';
 
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 // The Board JSON renderer comes from the installed board-json package. It is
@@ -56,6 +56,37 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000}={}) {
   let interactionOpen = screen.buttons.length > 0;
   const streams = new Set();
   const waiters = new Set();
+  let overlay={caption:null,buttons:[],avatar:null,revision:randomUUID()};
+  // At most six actions: each configured button can be pressed only once
+  // before an explicit buttons patch clears this queue.
+  const overlayQueue=[];
+  const overlayWaiters=new Set();
+  function addOverlayWaiter(res,timeout) {
+    if (overlayWaiters.size>=16) return json(res,429,{error:'Too many overlay waiters'});
+    const waiter={finish(value){clearTimeout(timer);overlayWaiters.delete(waiter);json(res,200,value);}};
+    const timer=setTimeout(()=>waiter.finish({reason:'timeout'}),timeout*1000);
+    overlayWaiters.add(waiter);
+    res.on('close',()=>{clearTimeout(timer);overlayWaiters.delete(waiter);});
+  }
+  function patchOverlay(input) {
+    const patch=normalizeOverlayPatch(input);
+    if (Object.hasOwn(patch,'buttons')) {
+      // A new explicit control configuration cancels undelivered old actions.
+      overlayQueue.length=0;
+      overlay={...overlay,...patch,revision:randomUUID()};
+    } else overlay={...overlay,...patch};
+    publish('overlay',overlay);
+    return overlay;
+  }
+  function pressOverlay(input) {
+    if (!input || input.revision!==overlay.revision || !overlay.buttons.some(b=>b.id===input.id&&b.enabled)) throw httpError(409,'Inactive overlay button');
+    const action={id:input.id};
+    overlay={...overlay,buttons:overlay.buttons.map(b=>b.id===input.id?{...b,enabled:false}:b),revision:randomUUID()};
+    if (overlayWaiters.size) overlayWaiters.values().next().value.finish(action);
+    else overlayQueue.push(action);
+    publish('overlay',overlay);
+    return {ok:true};
+  }
   const snapshot = () => ({screen, revision, pressed});
   function publish(event = 'screen', value = snapshot()) {
     const data = 'event: ' + event + '\ndata: ' + JSON.stringify(value) + '\n\n';
@@ -103,25 +134,33 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000}={}) {
         }
         if (route === '/health') return json(res,200,{ok:true});
         if (route === '/state') return json(res,200,snapshot());
+        if (route === '/overlay') return json(res,200,overlay);
         if (route === '/events') {
           if (streams.size >= 16) throw httpError(429,'Too many streams');
           res.writeHead(200,{...headers,'Content-Type':'text/event-stream','Connection':'keep-alive'});
           res.write('event: screen\ndata: '+JSON.stringify(snapshot())+'\n\n');
+          res.write('event: overlay\ndata: '+JSON.stringify(overlay)+'\n\n');
           streams.add(res); res.on('close',()=>streams.delete(res)); return;
         }
-        if (route === '/wait') {
+        if (route === '/wait' || route === '/overlay/wait') {
           if (req.headers['x-faceboard'] !== '1') throw httpError(403,'Missing faceboard header');
           const timeout = Number(url.searchParams.get('timeout') ?? '30');
           if (!Number.isFinite(timeout) || timeout < 0 || timeout > 300) throw httpError(400,'Timeout must be 0–300 seconds');
+          if (route==='/overlay/wait') {
+            if (overlayQueue.length) return json(res,200,overlayQueue.shift());
+            return addOverlayWaiter(res,timeout);
+          }
           if (pressed && !delivered) {delivered=true; return json(res,200,pressed);}
           if (pressed) return json(res,200,{reason:'already_delivered'});
           return addWaiter(res,timeout);
         }
       }
-      if (req.method === 'POST' && ['/screen','/status','/press'].includes(route)) {
+      if (req.method === 'POST' && ['/screen','/status','/press','/overlay','/overlay/press'].includes(route)) {
         if (req.headers['x-faceboard'] !== '1') throw httpError(403,'Missing faceboard header');
         if (Number(req.headers['content-length']) > MAX_BYTES) throw httpError(413,'Request too large');
         const input = await body(req);
+        if (route === '/overlay') return json(res,200,patchOverlay(input));
+        if (route === '/overlay/press') return json(res,200,pressOverlay(input));
         if (route === '/screen') {
           if ((interactionOpen || (pressed && !delivered)) && url.searchParams.get('force') !== '1') {
             throw httpError(409, 'An interaction is active; wait for it or explicitly replace it with force=1');
@@ -157,6 +196,7 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000}={}) {
   return {server, close() {
     if (closing) return closing;
     clearInterval(heartbeat); finishWaiters('server_closed');
+    for(const waiter of [...overlayWaiters]) waiter.finish({reason:'server_closed'});
     for (const res of streams) res.end();
     closing = new Promise(resolve => server.close(resolve));
     server.closeAllConnections();

@@ -91,3 +91,105 @@ test('real Chromium: face, screen update, click reply, refresh and idle',async t
   await offline.waitForFunction(()=>{const c=document.querySelector('#board');return Array.from(c.getContext('2d').getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data).join(',')==='248,250,250,255';});
   assert.deepEqual(errors,[]);
 });
+
+test('real Chromium: persistent controls and caption survive all board changes independently',async t=>{
+  const app=createFaceboard();
+  app.server.listen(0,'127.0.0.1');await once(app.server,'listening');
+  t.after(()=>app.close());
+  const base='http://127.0.0.1:'+app.server.address().port;
+  const post=async(route,data)=>fetch(base+route,{method:'POST',headers:{'Content-Type':'application/json','X-Faceboard':'1'},body:JSON.stringify(data)});
+  const get=async route=>fetch(base+route,{headers:{'X-Faceboard':'1'}});
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1280,height:720}});
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(base);
+  await page.waitForFunction(()=>document.querySelector('#connection').textContent==='');
+  assert.equal(await page.locator('#persistent-controls button').count(),0);
+  const buttons=[{id:'talk',label:'Talk',enabled:true}];
+  const first=await(await post('/overlay',{buttons,caption:'Persistent text'})).json();
+  const control=page.getByRole('button',{name:'Talk'});
+  await control.waitFor();
+  assert.equal(await page.locator('#caption').textContent(),'Persistent text');
+  const payload=JSON.parse(await readFile(new URL('../examples/yes-no.json',import.meta.url),'utf8'));
+  const published=await(await post('/screen',payload)).json();
+  const yes=page.getByRole('button',{name:'はい',exact:true});
+  await yes.waitFor();
+  const controlHandle=await control.elementHandle();
+  const yesHandle=await yes.elementHandle();
+  await yes.focus();
+  assert.equal(await page.locator('#caption').textContent(),'Persistent text');
+  const next=await(await post('/overlay',{caption:'New text'})).json();
+  assert.equal(next.revision,first.revision);
+  await page.getByText('New text',{exact:true}).waitFor();
+  assert.ok(await controlHandle.evaluate(e=>e.isConnected));
+  assert.ok(await yesHandle.evaluate(e=>e===document.activeElement));
+  for(const [width,height] of [[1280,720],[390,844],[844,390]]){
+    await page.setViewportSize({width,height});
+    const box=await control.boundingBox(),answer=await yes.boundingBox();
+    assert.ok(box.width>=44&&box.height>=44);
+    assert.ok(width-box.x-box.width<=16&&height-box.y-box.height<=16);
+    assert.ok(box.y>=answer.y+answer.height,'controls do not overlap answers');
+    assert.equal(await page.locator('#caption').textContent(),'New text');
+  }
+  // A generic animated mini-board occupies only the lower-left overlay.
+  const avatar={schema:2,demo:true,orientation:'landscape',objects:[{id:'shape',type:'ellipse',x:350,y:90,w:500,h:500,color:'#112233',animation:{durationMs:1000,iterations:'infinite',keyframes:[{t:0,scaleY:1},{t:500,scaleY:0.2},{t:1000,scaleY:1}]}}]};
+  const mainShot=await page.locator('#board').evaluate(c=>c.toDataURL());
+  const mini=page.locator('#mini-board');
+  const shown=await(await post('/overlay',{avatar})).json();
+  assert.equal(shown.revision,next.revision);
+  await mini.waitFor({state:'visible'});
+  await page.waitForFunction(()=>{const c=document.querySelector('#mini-board');return c.getContext('2d').getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data[3]>0;});
+  const miniShot=await mini.evaluate(c=>c.toDataURL());
+  await page.waitForFunction(previous=>document.querySelector('#mini-board').toDataURL()!==previous,miniShot);
+  assert.equal(await page.locator('#board').evaluate(c=>c.toDataURL()),mainShot);
+  for(const [width,height] of [[1280,720],[390,844],[844,390]]){
+    await page.setViewportSize({width,height});
+    const a=await mini.boundingBox(),c=await page.locator('#caption').boundingBox(),b=await control.boundingBox();
+    assert.ok(a.x>=0&&a.x<=16&&height-a.y-a.height<=16);
+    assert.ok(a.x+a.width<=c.x&&c.x+c.width<=b.x,'three zones do not overlap');
+    assert.ok(await yes.isEnabled());
+  }
+  // Reduced-motion clients receive the same avatar without animation.
+  const reduced=await browser.newPage({reducedMotion:'reduce'});
+  await reduced.goto(base);
+  const small=reduced.locator('#mini-board');await small.waitFor({state:'visible'});
+  await reduced.waitForFunction(()=>{const c=document.querySelector('#mini-board');return c.getContext('2d').getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data[3]>0;});
+  const reducedShot=await small.evaluate(c=>c.toDataURL());
+  await reduced.waitForTimeout(250);
+  assert.equal(await small.evaluate(c=>c.toDataURL()),reducedShot);
+  await reduced.close();
+  await post('/overlay',{avatar:null});
+  await mini.waitFor({state:'hidden'});
+  const wait=get('/overlay/wait?timeout=5');
+  await control.click();
+  assert.deepEqual(await(await wait).json(),{id:'talk'});
+  await page.waitForFunction(()=>document.querySelector('#persistent-controls button').disabled);
+  assert.ok(await yes.isEnabled());
+  const state=await(await get('/state')).json();
+  assert.equal(state.revision,published.revision);
+  assert.equal(state.pressed,null);
+  const recovered=await(await post('/overlay',{buttons})).json();
+  assert.notEqual(recovered.revision,next.revision);
+  await page.waitForFunction(()=>!document.querySelector('#persistent-controls button').disabled);
+  const answerWait=get('/wait?timeout=5');await yes.click();
+  assert.deepEqual(await(await answerWait).json(),{screenId:payload.id,buttonId:'yes'});
+  await post('/screen',{faceboard:1,caption:'Return to idle'});
+  await page.waitForFunction(()=>document.querySelector('#screen').dataset.layout==='face');
+  assert.equal(await page.locator('#caption').textContent(),'New text');
+  assert.ok(await control.isEnabled());
+  // A new browser connection receives both snapshots.
+  await page.reload();
+  await control.waitFor();
+  assert.equal(await page.locator('#caption').textContent(),'New text');
+  assert.ok(await control.isEnabled());
+  await post('/overlay',{caption:''});
+  await page.waitForFunction(()=>document.querySelector('#caption').textContent==='');
+  assert.equal(await page.locator('#caption').isVisible(),false);
+  await post('/overlay',{caption:null});
+  await page.getByText('Return to idle',{exact:true}).waitFor();
+  await post('/overlay',{buttons:[]});
+  await control.waitFor({state:'detached'});
+  assert.equal(await page.locator('#persistent-controls').isVisible(),false);
+  assert.deepEqual(errors,[]);
+});
