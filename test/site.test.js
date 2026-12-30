@@ -63,4 +63,8 @@ test('site: English wide video is embedded with poster', () => {
   for (const name of ['faceboard-cm-en.mp4', 'faceboard-cm-en-poster.jpg']) {
     assert.ok(existsSync(path.join(root, 'docs', name)), name);
   }
+  // The video box must hug the 16:9 picture: without height:auto the
+  // height="1080" attribute leaves a tall box with large top/bottom bars
+  // on narrow (phone) screens.
+  assert.match(html, /\.video\{[^}]*width:100%;height:auto;[^}]*aspect-ratio:16\/9;[^}]*margin:0;padding:0;/);
 });
