@@ -29,11 +29,11 @@
 .settings-row{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;font-size:17px;min-height:60px;min-width:0;padding:13px 0;border-top:1px solid #e1e9ed}
 .settings-row small{display:block;margin-top:5px;color:#657d8a;font-size:14px}
 .settings-note{font-size:13px;color:#657d8a;margin:8px 0 0}
-#kiosk-toggle{width:50px;height:29px;appearance:none;flex:none;position:relative;border-radius:22px;background:#c5d2d9;margin:0;cursor:pointer}
-#kiosk-toggle::after{content:"";position:absolute;top:4px;left:4px;width:21px;height:21px;background:#fff;border-radius:50%;box-shadow:0 1px 3px #0002}
-#kiosk-toggle:checked{background:#526d7d}
-#kiosk-toggle:checked::after{left:25px}
-#kiosk-toggle:disabled{opacity:.45;cursor:default}
+.settings-row input[role=switch]{width:50px;height:29px;appearance:none;flex:none;position:relative;border-radius:22px;background:#c5d2d9;margin:0;cursor:pointer}
+.settings-row input[role=switch]::after{content:"";position:absolute;top:4px;left:4px;width:21px;height:21px;background:#fff;border-radius:50%;box-shadow:0 1px 3px #0002}
+.settings-row input[role=switch]:checked{background:#526d7d}
+.settings-row input[role=switch]:checked::after{left:25px}
+.settings-row input[role=switch]:disabled{opacity:.45;cursor:default}
 #wifi-list{display:grid;gap:8px;max-height:40dvh;overflow:auto}
 #settings-panel .network-entry{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:14px;width:100%;background:#f6f9fa}
 .network-entry span{overflow-wrap:anywhere;min-width:0}

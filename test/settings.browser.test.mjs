@@ -120,7 +120,12 @@ test('real browser: return home toggle resets the board only after voice control
   const toggle=page.getByRole('switch',{name:/通話終了時にホームへ戻る/});
   const settings=async()=>{await page.getByRole('button',{name:'設定',exact:true}).click();await toggle.waitFor();await page.waitForFunction(()=>!document.querySelector('#return-home-toggle').disabled);};
   await settings();assert.equal(await toggle.isChecked(),false);
+  const style=locator=>locator.evaluate(el=>{const s=getComputedStyle(el),knob=getComputedStyle(el,'::after');return [s.appearance,s.width,s.height,s.borderRadius,knob.width,knob.height,s.backgroundColor,knob.left];});
+  const kiosk=page.getByRole('switch',{name:/キオスクモード/});
+  assert.deepEqual(await style(toggle),await style(kiosk));
+  assert.deepEqual(await style(toggle),['none','50px','29px','22px','21px','21px','rgb(197, 210, 217)','4px']);
   await toggle.check();await page.getByText('ホームの表示設定を保存しました。').waitFor();
+  assert.deepEqual((await style(toggle)).slice(-2),['rgb(82, 109, 125)','25px']);
   await page.getByRole('button',{name:'戻る'}).click();
   await post('/overlay',{buttons:[cross]});await post('/screen',board);
   await page.waitForFunction(()=>document.querySelector('#screen').dataset.layout==='content');
