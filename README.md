@@ -180,3 +180,9 @@ to the local adapter via stdin, and are not saved by Faceboard.
 The adapter must run as the desktop user, not root. Do not expose the
 server outside the local device. The OS-specific adapter lives in
 [faceboard-setup](https://github.com/freddiefujiwara/faceboard-setup).
+
+When a device has a separate browser launcher, pass the same absolute
+mode file to the server with `--display-mode-file`. A kiosk launch hides
+the mouse cursor across the entire Faceboard screen, while a normal
+window keeps the cursor. Missing or invalid mode files keep the kiosk
+default. A normal display without this option keeps its mouse cursor.

@@ -1,5 +1,6 @@
 import {execFile} from 'node:child_process';
 import path from 'node:path';
+import fs from 'node:fs';
 
 const unavailable={ok:true,capabilities:{wifi:false,kiosk:false,restart:false},network:null,kiosk:null};
 const error=(status,message)=>Object.assign(new Error(message),{status});
@@ -48,4 +49,16 @@ export function createSettings(command) {
       });
     }finally{busy=false;}
   };
+}
+
+// Explicit, local display configuration. A missing or malformed configured
+// file retains the safe kiosk default; ordinary standalone displays use
+// the launch mode and do not hide the mouse.
+export function readKioskMode(filename,defaultMode=false) {
+  if(!filename)return defaultMode;
+  if(!path.isAbsolute(filename))throw Error('Display mode file must be an absolute path');
+  try{
+    const value=JSON.parse(fs.readFileSync(filename,'utf8'));
+    return typeof value?.kiosk==='boolean'?value.kiosk:true;
+  }catch{return true;}
 }

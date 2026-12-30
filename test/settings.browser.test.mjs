@@ -77,3 +77,28 @@ test('real browser: missing device adapter is safe, narrow touch layout and back
   await page.getByRole('button',{name:'戻る'}).click();
   assert.equal(await page.locator('#settings-panel').isVisible(),false);
 });
+
+test('real browser: cursor hidden across kiosk screen and dialog, visible in normal mode',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'settings-mode-browser-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const mode=join(dir,'mode.json');
+  const app=createFaceboard({displayModeFile:mode});app.server.listen(0,'127.0.0.1');await once(app.server,'listening');t.after(()=>app.close());
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1280,height:800}});
+  const cursor=selector=>page.locator(selector).evaluate(el=>getComputedStyle(el).cursor);
+  const base='http://127.0.0.1:'+app.server.address().port;
+  await page.goto(base);
+  assert.equal(await cursor('#board'),'none');
+  assert.equal(await cursor('#settings-open'),'none');
+  await page.getByRole('button',{name:'設定',exact:true}).click();
+  assert.equal(await cursor('#settings-close'),'none');
+  await page.getByRole('button',{name:'戻る'}).click();
+  await writeFile(mode,'{"kiosk":false}');
+  await page.reload();
+  assert.notEqual(await cursor('#board'),'none');
+  assert.equal(await cursor('#settings-open'),'pointer');
+  await page.getByRole('button',{name:'設定',exact:true}).click();
+  assert.equal(await cursor('#settings-close'),'pointer');
+  await writeFile(mode,'{"kiosk":true}');
+  await page.reload();
+  assert.equal(await cursor('#board'),'none');
+});

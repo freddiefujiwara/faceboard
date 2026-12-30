@@ -59,3 +59,25 @@ test('settings HTTP route and assets are local, bounded, opt-in',async t=>{
   assert.equal(chunked.status,413);
   for(const asset of ['/settings.css','/settings.js'])assert.equal((await fetch(base+asset)).status,200);
 });
+
+test('display mode is opt-in, safe on invalid files and reflected in actual HTML',async t=>{
+  const {readKioskMode}=await import('../src/settings.js');
+  const dir=await mkdtemp(join(tmpdir(),'faceboard-display-mode-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const file=join(dir,'mode.json');
+  assert.equal(readKioskMode(null),false);
+  assert.equal(readKioskMode(null,true),true);
+  assert.throws(()=>readKioskMode('relative'),/absolute path/);
+  assert.equal(readKioskMode(file),true);
+  const app=createFaceboard({displayModeFile:file});app.server.listen(0,'127.0.0.1');await once(app.server,'listening');t.after(()=>app.close());
+  const base='http://127.0.0.1:'+app.server.address().port;
+  const page=async()=>await (await fetch(base)).text();
+  assert.match(await page(),/data-kiosk="true"/);
+  await writeFile(file,'{"kiosk":false}');
+  assert.doesNotMatch(await page(),/data-kiosk="true"/);
+  await writeFile(file,'{"kiosk":true}');
+  assert.match(await page(),/data-kiosk="true"/);
+  for(const malformed of ['oops','{}','null','{"kiosk":"false"}']){
+    await writeFile(file,malformed);
+    assert.equal(readKioskMode(file),true);
+  }
+});

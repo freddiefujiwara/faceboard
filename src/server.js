@@ -1,5 +1,5 @@
 import http from 'node:http';
-import {createSettings} from './settings.js';
+import {createSettings,readKioskMode} from './settings.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -49,8 +49,9 @@ function save(stateFile, screen) {
     fs.renameSync(tmp, stateFile);
   } finally { fs.rmSync(tmp, {force:true}); }
 }
-export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsCommand=null}={}) {
+export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsCommand=null, displayModeFile=null, kiosk=false}={}) {
   const settings=createSettings(settingsCommand);
+  readKioskMode(displayModeFile,kiosk);
   let screen = load(stateFile);
   let revision = randomUUID();
   let pressed = null;
@@ -132,6 +133,10 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
         if (assets.has(route)) {
           const [file,type] = assets.get(route);
           const bytes=fs.readFileSync(file);
+          if(route==='/'&&readKioskMode(displayModeFile,kiosk)){
+            const page=bytes.toString('utf8').replace('<html lang="ja">','<html lang="ja" data-kiosk="true">');
+            res.writeHead(200,{...headers,'Content-Type':type});return res.end(page);
+          }
           res.writeHead(200,{...headers,'Content-Type':type}); return res.end(bytes);
         }
         if (route === '/health') return json(res,200,{ok:true});

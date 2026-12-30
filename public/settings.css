@@ -48,3 +48,6 @@
 #settings-panel :focus-visible{outline:3px solid #52768d;outline-offset:3px}
 @media(max-width:750px){.settings-grid{grid-template-columns:1fr}.settings-shell{gap:16px}.settings-card{padding:16px}#wifi-list{max-height:32dvh}}
 @media(max-height:500px){.settings-shell{padding-top:16px;gap:12px}.settings-card{padding:15px}}
+
+/* Apply cursor policy to the whole local surface, including the settings dialog. */
+html[data-kiosk=true],html[data-kiosk=true] *{cursor:none!important}

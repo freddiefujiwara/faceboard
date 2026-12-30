@@ -5,12 +5,13 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { createFaceboard } from '../src/server.js';
+import { readKioskMode } from '../src/settings.js';
 import { idleScreen, MAX_BYTES } from '../src/schema.js';
 
-const options = {port:{type:'string',default:'2525'},host:{type:'string',default:'127.0.0.1'},open:{type:'boolean'},kiosk:{type:'boolean'},timeout:{type:'string',default:'30'},'state-file':{type:'string'},'settings-command':{type:'string'},force:{type:'boolean'},browser:{type:'string'},help:{type:'boolean'}};
+const options = {port:{type:'string',default:'2525'},host:{type:'string',default:'127.0.0.1'},open:{type:'boolean'},kiosk:{type:'boolean'},timeout:{type:'string',default:'30'},'state-file':{type:'string'},'settings-command':{type:'string'},'display-mode-file':{type:'string'},force:{type:'boolean'},browser:{type:'string'},help:{type:'boolean'}};
 async function main() {
   const {values:v,positionals:[command,...args]} = parseArgs({options,allowPositionals:true});
-  if (!command || v.help) {console.log('faceboard serve [--port 2525] [--open|--kiosk] [--settings-command /absolute/path]\nfaceboard show <file|-> [--force]\nfaceboard wait [--timeout 30]\nfaceboard idle [--force]\nfaceboard thinking <progress caption>\nfaceboard status'); return;}
+  if (!command || v.help) {console.log('faceboard serve [--port 2525] [--open|--kiosk] [--settings-command /absolute/path] [--display-mode-file /absolute/path]\nfaceboard show <file|-> [--force]\nfaceboard wait [--timeout 30]\nfaceboard idle [--force]\nfaceboard thinking <progress caption>\nfaceboard status'); return;}
   if (v.host !== '127.0.0.1') throw Error('Only 127.0.0.1 is supported');
   const port = Number(v.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid port');
@@ -19,13 +20,13 @@ async function main() {
   if (command === 'serve') {
     if (args.length) throw Error('Unexpected arguments');
     if ((v.open || v.kiosk) && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) throw Error('A graphical session is required to open a browser');
-    const app=createFaceboard({stateFile,settingsCommand:v['settings-command']??null});
+    const app=createFaceboard({stateFile,settingsCommand:v['settings-command']??null,displayModeFile:v['display-mode-file']??null,kiosk:Boolean(v.kiosk)});
     await new Promise((resolve,reject)=>{app.server.once('error',reject);app.server.listen(port,v.host,resolve);});
     for (const signal of ['SIGINT','SIGTERM']) process.once(signal,()=>app.close());
     if (v.open || v.kiosk) {
       const browser=v.browser || process.env.FACEBOARD_BROWSER || 'google-chrome';
       const profile=path.join(path.dirname(stateFile),'chrome-profile');
-      const child=spawn(browser,['--user-data-dir='+profile,...(v.kiosk?['--kiosk']:[]),base],{stdio:'ignore',detached:true});
+      const child=spawn(browser,['--user-data-dir='+profile,...(v.kiosk&&readKioskMode(v['display-mode-file'],true)?['--kiosk']:[]),base],{stdio:'ignore',detached:true});
       child.once('error',async err=>{console.error('Browser launch failed: '+err.message);process.exitCode=1;await app.close();});
       child.unref();
     }
