@@ -6,7 +6,7 @@ const appRoot=fileURLToPath(new URL('../',import.meta.url));
 
 const unavailable={ok:true,capabilities:{wifi:false,kiosk:false,restart:false},network:null,kiosk:null};
 const error=(status,message)=>Object.assign(new Error(message),{status});
-const actions=new Set(['status','scan','connect','kiosk','restart','keyboard','updates']);
+const actions=new Set(['status','scan','connect','kiosk','restart','keyboard','updates','applyUpdates','updateStatus']);
 
 export function settingsInput(value) {
   if (!value || typeof value!=='object' || Array.isArray(value) || !actions.has(value.action)) throw error(400,'Invalid settings request');
@@ -24,6 +24,13 @@ export function settingsInput(value) {
   if(value.action==='keyboard'){
     if(!['code','simple','none'].includes(value.layout))throw error(400,'Invalid keyboard layout');
     return {action:value.action,layout:value.layout};
+  }
+  if(value.action==='applyUpdates'){
+    const names=new Set(['faceboard','faceboard-ui','faceboard-muse','faceboard-setup','board-json','board-json-ui','Node.js','mise','Python']);
+    const versions=value.versions;
+    if(!versions||typeof versions!=='object'||Array.isArray(versions)||!Object.keys(versions).length||
+       Object.entries(versions).some(([name,v])=>!names.has(name)||typeof v!=='string'||!/^\d+\.\d+\.\d+$/.test(v)||v.length>30))throw error(400,'Invalid update plan');
+    return {action:value.action,versions};
   }
   return {action:value.action};
 }

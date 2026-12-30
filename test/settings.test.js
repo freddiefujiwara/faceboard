@@ -16,6 +16,9 @@ test('settings input validates and allowlists every field',()=>{
   for(const layout of ['code','simple','none'])assert.deepEqual(settingsInput({action:'keyboard',layout,ignored:true}),{action:'keyboard',layout});
   assert.throws(()=>settingsInput({action:'keyboard',layout:'shell'}),/Invalid/);
   assert.deepEqual(settingsInput({action:'updates',command:'sudo apt'}),{action:'updates'});
+  assert.deepEqual(settingsInput({action:'updateStatus'}),{action:'updateStatus'});
+  assert.deepEqual(settingsInput({action:'applyUpdates',versions:{faceboard:'1.0.11'},command:'sudo apt'}),{action:'applyUpdates',versions:{faceboard:'1.0.11'}});
+  for(const versions of [null, [], {}, {foo:'1.2.3'}, {faceboard:1}, {faceboard:'x'}, {faceboard:'1'.repeat(31)+'.0.0'}])assert.throws(()=>settingsInput({action:'applyUpdates',versions}),/Invalid update plan/);
 });
 async function fixture(t,source){
   const dir=await mkdtemp(join(tmpdir(),'settings-'));t.after(()=>rm(dir,{recursive:true,force:true}));

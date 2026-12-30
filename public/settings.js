@@ -18,12 +18,13 @@ const keyboardCard=element('keyboard-card');
 const keyboard=element('keyboard-layout');
 const restart=element('restart-app');
 const updatesCheck=element('updates-check');
+const updatesApply=element('updates-apply');
 const updatesGroups=element('updates-groups');
 const updatesUser=element('updates-user');
 const updatesAdmin=element('updates-admin');
 const updatesSummary=element('updates-summary');
 const confirmation=element('restart-confirm');
-let capabilities={},selected=null,busy=false,kioskMode=false,keyboardMode="simple",returnHomeMode=false,settingsReady=false,epoch=0;
+let pollTimer=null,updatePlan={},updateRunning=false,capabilities={},selected=null,busy=false,kioskMode=false,keyboardMode="simple",returnHomeMode=false,settingsReady=false,epoch=0;
 
 const request=async input=>{
   const response=await fetch('/settings',{method:'POST',headers:{'Content-Type':'application/json','X-Faceboard':'1'},body:JSON.stringify(input)});
@@ -38,7 +39,8 @@ function setDisabled(){
   kiosk.disabled=busy||!capabilities.kiosk;
   returnHome.disabled=busy||!settingsReady;
   restart.disabled=busy||!capabilities.restart;
-  updatesCheck.disabled=busy||!capabilities.updates;
+  updatesCheck.disabled=busy||updateRunning||!capabilities.updates;
+  updatesApply.disabled=busy||updateRunning||!Object.keys(updatePlan).length;
   keyboard.disabled=busy||!capabilities.keyboard;
   connect.disabled=busy;
   for(const button of list.querySelectorAll('button'))button.disabled=busy||button.dataset.unsupported==='true';
@@ -72,16 +74,40 @@ function showVersions(target,rows){
 }
 function showUpdates(data){
   const result=data.updates;
+  updatePlan=Object.fromEntries(result.user.filter(item=>result.updateable?.includes(item.name)&&item.current&&item.candidate&&item.current!==item.candidate).map(item=>[item.name,item.candidate]));
+  updatesApply.hidden=!Object.keys(updatePlan).length;
   showVersions(updatesUser,result.user);
   showVersions(updatesAdmin,result.admin);
   const time=new Date(result.checkedAt).toLocaleString('ja-JP');
   updatesSummary.textContent='APT '+(result.aptCount===null?'未確認':result.aptCount===0?'更新なし':result.aptCount+'件')+' · '+time;
   updatesGroups.hidden=false;
 }
+function monitorUpdate(){
+  clearTimeout(pollTimer);
+  const generation=epoch;
+  pollTimer=setTimeout(async()=>{
+    if(generation!==epoch)return;
+    try{
+      const data=await request({action:'updateStatus'});
+      if(generation!==epoch)return;
+      if(data.updateStatus==='complete'||data.updateStatus==='failed'){
+        updateRunning=false;
+        updatesSummary.textContent=data.updateStatus==='complete'?'更新完了':'更新できませんでした';
+        updatesGroups.hidden=true;
+        notice(updatesSummary.textContent,data.updateStatus==='failed');setDisabled();return;
+      }
+    }catch{/* The service may be restarting. Retry while the dialog is open. */}
+    if(generation===epoch)monitorUpdate();
+  },2000);
+}
 function showState(data){
   capabilities=data.capabilities;
+  updateRunning=data.updateStatus==='running';
+  if(updateRunning){updatesSummary.textContent='更新中…';monitorUpdate();}
+  else if(data.updateStatus==='complete')updatesSummary.textContent='更新完了';
+  else if(data.updateStatus==='failed')updatesSummary.textContent='更新できませんでした';
   if(!capabilities.updates){updatesSummary.textContent='未対応';updatesGroups.hidden=true;}
-  else if(!updatesUser.children.length)updatesSummary.textContent='未確認';
+  else if(!updatesUser.children.length&&!data.updateStatus)updatesSummary.textContent='未確認';
   settingsReady=true;returnHomeMode=data.returnHome===true;returnHome.checked=returnHomeMode;
   current.textContent=capabilities.wifi?(data.network||'未接続'):'この端末では利用できません';
   kioskMode=data.kiosk===true;kiosk.checked=kioskMode;
@@ -101,15 +127,16 @@ async function run(input,apply,message){
   }finally{busy=false;setDisabled();}
 }
 async function load(){
-  capabilities={};settingsReady=false;keyboardCard.hidden=true;clearSelection();list.replaceChildren();confirmation.hidden=true;current.textContent='';hint.textContent='';
+  capabilities={};updatePlan={};updatesApply.hidden=true;settingsReady=false;keyboardCard.hidden=true;clearSelection();list.replaceChildren();confirmation.hidden=true;current.textContent='';hint.textContent='';
   await run({action:'status'},data=>{showState(data);notice('');},'設定を確認中…');
   if(panel.open&&capabilities.wifi)scan();
 }
 function scan(){clearSelection();return run({action:'scan'},data=>{showState(data);showNetworks(data.networks);notice(data.networks.length?'接続先を選択してください。':'Wi-Fiが見つかりませんでした。');},'Wi-Fiを検索中…');}
 open.addEventListener('click',()=>{panel.showModal();load();});
 close.addEventListener('click',()=>panel.close());
-panel.addEventListener('close',()=>{epoch++;clearSelection();confirmation.hidden=true;});
+panel.addEventListener('close',()=>{epoch++;clearTimeout(pollTimer);clearSelection();confirmation.hidden=true;});
 refresh.addEventListener('click',scan);
+updatesApply.addEventListener('click',()=>run({action:'applyUpdates',versions:updatePlan},()=>{updatePlan={};updateRunning=true;updatesApply.hidden=true;updatesSummary.textContent='更新中…';notice('更新後、自動で再起動します。');monitorUpdate();},'更新を準備中…'));
 updatesCheck.addEventListener('click',()=>run({action:'updates'},data=>{showUpdates(data);notice('更新状況を確認しました。');},'更新状況を確認中…'));
 element('wifi-cancel').addEventListener('click',clearSelection);
 form.addEventListener('submit',event=>{
