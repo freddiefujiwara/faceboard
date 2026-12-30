@@ -190,3 +190,12 @@ default. A normal display without this option keeps its mouse cursor.
 ### Return home after a voice call
 
 In Settings, turn on **通話終了時にホームへ戻る** to show the waiting face after a call. Turn it off to keep the last board. This is off by default and is saved beside the screen state. The voice control uses id `microphone`: a label of `×` during a call, then an enabled microphone icon when ready for the next call. That transition returns home when enabled; a caption or an idle face status alone does not.
+
+### Update inventory
+
+In Settings, select **アップデート → 確認** to inspect current
+versions and available candidates. The optional setup adapter performs
+the check on demand and separates user tools (npm and mise) from the
+administrator OS, APT and SDK inventory. The local APT cache is not
+refreshed. This check never installs, updates, or restarts anything.
+Missing versions and failed queries are shown as unknown.

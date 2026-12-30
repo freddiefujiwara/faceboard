@@ -15,6 +15,7 @@ test('settings input validates and allowlists every field',()=>{
   assert.deepEqual(settingsInput({action:'status',password:'ignored'}),{action:'status'});
   for(const layout of ['code','simple','none'])assert.deepEqual(settingsInput({action:'keyboard',layout,ignored:true}),{action:'keyboard',layout});
   assert.throws(()=>settingsInput({action:'keyboard',layout:'shell'}),/Invalid/);
+  assert.deepEqual(settingsInput({action:'updates',command:'sudo apt'}),{action:'updates'});
 });
 async function fixture(t,source){
   const dir=await mkdtemp(join(tmpdir(),'settings-'));t.after(()=>rm(dir,{recursive:true,force:true}));
@@ -33,6 +34,7 @@ test('optional command, subprocess stdin, invalid responses and concurrency',asy
   if(data.action==='scan')console.log('bad json');
   else if(data.action==='restart')console.log('{"ok":false,"detail":"hidden"}');
   else if(data.action==='kiosk')console.log('null');
+  else if(data.action==='updates')console.log(JSON.stringify({ok:true,appRoot:process.env.FACEBOARD_APP_ROOT}));
   else {await new Promise(r=>setTimeout(r,30));console.log(JSON.stringify({ok:true,action:data.action,valid:data.password==='example-pass',args:process.argv.length}));}
   `);
   const settings=createSettings(file);
@@ -43,6 +45,7 @@ test('optional command, subprocess stdin, invalid responses and concurrency',asy
   await assert.rejects(settings({action:'restart'}),/Device action failed/);
   await assert.rejects(settings({action:'kiosk',enabled:true}),/Invalid device settings response/);
   assert.equal((await settings({action:'status'})).action,'status');
+  assert.equal((await settings({action:'updates'})).appRoot,new URL('../',import.meta.url).pathname);
   await assert.rejects(createSettings(file+'-missing')({action:'status'}),/not available/);
   const empty=await fixture(t,'console.log("{}");');
   await assert.rejects(createSettings(empty)({action:'status'}),/Invalid device settings response/);

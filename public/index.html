@@ -16,6 +16,14 @@
         <section class="settings-card settings-compact" aria-labelledby="app-title"><div class="settings-card-head"><span class="setting-icon restart-icon" aria-hidden="true"></span><div><h2 id="app-title">アプリ</h2><p>Faceboardのみ再起動</p></div></div><button id="restart-app" type="button" class="settings-row restart-action" disabled>アプリを再起動 <span aria-hidden="true">›</span></button><div id="restart-confirm" class="settings-actions" hidden><button id="restart-cancel" type="button">キャンセル</button><button id="restart-confirm-button" type="button" class="primary-action">再起動</button></div></section>
       </div>
     </div>
+    <section class="settings-card" aria-labelledby="updates-title">
+      <div class="settings-card-head"><span class="setting-icon restart-icon" aria-hidden="true"></span><div><h2 id="updates-title">アップデート</h2><p>確認のみ</p></div><button id="updates-check" type="button" disabled>確認</button></div>
+      <p id="updates-summary" class="settings-note" aria-live="polite">未確認</p>
+      <div id="updates-groups" class="updates-groups" hidden>
+        <section aria-labelledby="updates-user-title"><h3 id="updates-user-title">ユーザー権限 <small>npm・mise</small></h3><div id="updates-user"></div></section>
+        <section aria-labelledby="updates-admin-title"><h3 id="updates-admin-title">管理者権限 <small>APT（保存済み）・OS・SDK</small></h3><div id="updates-admin"></div></section>
+      </div>
+    </section>
     <p id="settings-status" role="status" aria-live="polite"></p>
   </div>
 </dialog><p id="connection" role="status">接続中…</p></body></html>

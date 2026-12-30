@@ -17,6 +17,11 @@ const hint=element('kiosk-hint');
 const keyboardCard=element('keyboard-card');
 const keyboard=element('keyboard-layout');
 const restart=element('restart-app');
+const updatesCheck=element('updates-check');
+const updatesGroups=element('updates-groups');
+const updatesUser=element('updates-user');
+const updatesAdmin=element('updates-admin');
+const updatesSummary=element('updates-summary');
 const confirmation=element('restart-confirm');
 let capabilities={},selected=null,busy=false,kioskMode=false,keyboardMode="simple",returnHomeMode=false,settingsReady=false,epoch=0;
 
@@ -33,6 +38,7 @@ function setDisabled(){
   kiosk.disabled=busy||!capabilities.kiosk;
   returnHome.disabled=busy||!settingsReady;
   restart.disabled=busy||!capabilities.restart;
+  updatesCheck.disabled=busy||!capabilities.updates;
   keyboard.disabled=busy||!capabilities.keyboard;
   connect.disabled=busy;
   for(const button of list.querySelectorAll('button'))button.disabled=busy||button.dataset.unsupported==='true';
@@ -52,8 +58,29 @@ function showNetworks(networks){
     list.append(button);
   }
 }
+function showVersions(target,rows){
+  target.replaceChildren();
+  for(const item of rows){
+    const line=document.createElement('div');line.className='version-row';
+    const name=document.createElement('strong');name.textContent=item.name;
+    const versions=document.createElement('span');versions.textContent=(item.current||'—')+' → ';
+    const candidate=document.createElement('span');candidate.dataset.candidate='';
+    candidate.textContent=item.candidate||'—';
+    versions.append(candidate);line.append(name,versions);target.append(line);
+  }
+}
+function showUpdates(data){
+  const result=data.updates;
+  showVersions(updatesUser,result.user);
+  showVersions(updatesAdmin,result.admin);
+  const time=new Date(result.checkedAt).toLocaleString('ja-JP');
+  updatesSummary.textContent='現在 → 候補（— 未確認） · APT '+(result.aptCount===null?'未確認':result.aptCount+'件')+' · '+time;
+  updatesGroups.hidden=false;
+}
 function showState(data){
   capabilities=data.capabilities;
+  if(!capabilities.updates){updatesSummary.textContent='未対応';updatesGroups.hidden=true;}
+  else if(!updatesUser.children.length)updatesSummary.textContent='未確認';
   settingsReady=true;returnHomeMode=data.returnHome===true;returnHome.checked=returnHomeMode;
   current.textContent=capabilities.wifi?(data.network||'未接続'):'この端末では利用できません';
   kioskMode=data.kiosk===true;kiosk.checked=kioskMode;
@@ -82,6 +109,7 @@ open.addEventListener('click',()=>{panel.showModal();load();});
 close.addEventListener('click',()=>panel.close());
 panel.addEventListener('close',()=>{epoch++;clearSelection();confirmation.hidden=true;});
 refresh.addEventListener('click',scan);
+updatesCheck.addEventListener('click',()=>run({action:'updates'},data=>{showUpdates(data);notice('更新状況を確認しました。');},'更新状況を確認中…'));
 element('wifi-cancel').addEventListener('click',clearSelection);
 form.addEventListener('submit',event=>{
   event.preventDefault();if(!selected)return;

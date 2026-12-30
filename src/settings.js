@@ -1,10 +1,12 @@
 import {execFile} from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
+import {fileURLToPath} from 'node:url';
+const appRoot=fileURLToPath(new URL('../',import.meta.url));
 
 const unavailable={ok:true,capabilities:{wifi:false,kiosk:false,restart:false},network:null,kiosk:null};
 const error=(status,message)=>Object.assign(new Error(message),{status});
-const actions=new Set(['status','scan','connect','kiosk','restart','keyboard']);
+const actions=new Set(['status','scan','connect','kiosk','restart','keyboard','updates']);
 
 export function settingsInput(value) {
   if (!value || typeof value!=='object' || Array.isArray(value) || !actions.has(value.action)) throw error(400,'Invalid settings request');
@@ -39,7 +41,7 @@ export function createSettings(command) {
     busy=true;
     try{
       return await new Promise((resolve,reject)=>{
-        const child=execFile(command,[],{timeout:60000,maxBuffer:65536,encoding:'utf8'},(failure,stdout)=>{
+        const child=execFile(command,[],{timeout:60000,maxBuffer:65536,encoding:'utf8',env:{...process.env,FACEBOARD_APP_ROOT:appRoot}},(failure,stdout)=>{
           if(failure)return reject(error(503,'Device settings are not available'));
           let result;
           try{result=JSON.parse(stdout);}catch{return reject(error(503,'Invalid device settings response'));}
