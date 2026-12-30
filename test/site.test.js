@@ -14,11 +14,12 @@ test('site: title and OGP point at the product page', () => {
 });
 
 test('site: logo, screenshot and OGP files exist and are referenced relatively', () => {
-  for (const name of ['logo.svg', 'ogp.svg', 'ogp.png', 'screenshot.png', 'screenshot-talking.png']) {
+  for (const name of ['logo.svg', 'logo-white.svg', 'logo-white.png', 'wordmark.svg', 'ogp.svg', 'ogp.png', 'screenshot.png', 'screenshot-talking.png']) {
     assert.ok(existsSync(path.join(root, 'docs', name)), name);
   }
   assert.ok(html.includes('<link rel="icon" href="logo.svg"'));
   assert.ok(html.includes('<img class="mark" src="logo.svg"'));
+  assert.ok(html.includes('<img class="wordmark" src="wordmark.svg"'));
   assert.ok(html.includes('<img src="screenshot.png"'));
   assert.ok(html.includes('<img src="screenshot-talking.png"'));
   assert.ok(!html.includes('src="/faceboard/logo.svg"'));
