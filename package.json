@@ -1,6 +1,6 @@
 {
   "name": "faceboard",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "description": "A display with a face where an AI presents its own boards",
   "type": "module",
   "bin": {

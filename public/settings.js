@@ -24,6 +24,16 @@ const updatesUser=element('updates-user');
 const updatesAdmin=element('updates-admin');
 const updatesSummary=element('updates-summary');
 const confirmation=element('restart-confirm');
+const levelsCard=element('levels-card');
+const levels=Object.fromEntries(['volume','brightness'].map(key=>[key,{row:element(key+'-row'),input:element(key+'-level'),output:element(key+'-value'),value:null}]));
+function renderLevel(key,value){
+  const level=levels[key],min=key==='brightness'?5:0,max=key==='volume'?200:100;
+  level.value=Number.isInteger(value)&&value>=0&&value<=max?Math.max(min,value):null;
+  level.row.hidden=level.value===null;
+  level.input.value=String(level.value??min);
+  level.output.textContent=level.value===null?'':level.value+'%';
+  levelsCard.hidden=Object.values(levels).every(item=>item.row.hidden);
+}
 let pollTimer=null,updatePlan={},updateRunning=false,capabilities={},selected=null,busy=false,kioskMode=false,keyboardMode="simple",returnHomeMode=false,settingsReady=false,epoch=0;
 
 const request=async input=>{
@@ -42,6 +52,7 @@ function setDisabled(){
   updatesCheck.disabled=busy||updateRunning||!capabilities.updates;
   updatesApply.disabled=busy||updateRunning||!Object.keys(updatePlan).length;
   keyboard.disabled=busy||!capabilities.keyboard;
+  for(const level of Object.values(levels))level.input.disabled=busy||updateRunning||level.value===null;
   connect.disabled=busy;
   for(const button of list.querySelectorAll('button'))button.disabled=busy||button.dataset.unsupported==='true';
 }
@@ -102,6 +113,7 @@ function monitorUpdate(){
 }
 function showState(data){
   capabilities=data.capabilities;
+  for(const key of Object.keys(levels))renderLevel(key,capabilities[key]?data[key]:null);
   updateRunning=data.updateStatus==='running';
   if(updateRunning){updatesSummary.textContent='更新中…';monitorUpdate();}
   else if(data.updateStatus==='complete')updatesSummary.textContent='更新完了';
@@ -127,6 +139,7 @@ async function run(input,apply,message){
   }finally{busy=false;setDisabled();}
 }
 async function load(){
+  for(const key of Object.keys(levels))renderLevel(key,null);
   capabilities={};updatePlan={};updatesApply.hidden=true;settingsReady=false;keyboardCard.hidden=true;clearSelection();list.replaceChildren();confirmation.hidden=true;current.textContent='';hint.textContent='';
   await run({action:'status'},data=>{showState(data);notice('');},'設定を確認中…');
   if(panel.open&&capabilities.wifi)scan();
@@ -136,6 +149,15 @@ open.addEventListener('click',()=>{panel.showModal();load();});
 close.addEventListener('click',()=>panel.close());
 panel.addEventListener('close',()=>{epoch++;clearTimeout(pollTimer);clearSelection();confirmation.hidden=true;});
 refresh.addEventListener('click',scan);
+for(const [key,level] of Object.entries(levels)){
+  level.input.addEventListener('input',()=>{level.output.textContent=level.input.value+'%';});
+  level.input.addEventListener('change',()=>{
+    const percent=Number(level.input.value);
+    run({action:key,percent},data=>{renderLevel(key,data[key]);notice('');},'').then(()=>{
+      if(level.value!==null)renderLevel(key,level.value);
+    });
+  });
+}
 updatesApply.addEventListener('click',()=>run({action:'applyUpdates',versions:updatePlan},()=>{updatePlan={};updateRunning=true;updatesApply.hidden=true;updatesSummary.textContent='更新中…';notice('更新後、自動で再起動します。');monitorUpdate();},'更新を準備中…'));
 updatesCheck.addEventListener('click',()=>run({action:'updates'},data=>{showUpdates(data);notice('更新状況を確認しました。');},'更新状況を確認中…'));
 element('wifi-cancel').addEventListener('click',clearSelection);
