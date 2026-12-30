@@ -11,6 +11,7 @@
     <div class="settings-grid">
       <section class="settings-card" aria-labelledby="wifi-title">
         <div class="settings-card-head"><span class="setting-icon wifi-icon" aria-hidden="true"></span><div><h2 id="wifi-title">Wi-Fi</h2><p id="wifi-current"></p></div><button id="wifi-refresh" type="button" disabled>再検索</button></div>
+        <p id="wifi-status" role="status" aria-live="polite"></p>
         <div id="wifi-list" aria-label="利用可能なネットワーク"></div>
         <form id="wifi-form" hidden><label id="wifi-selected" for="wifi-password"></label><input id="wifi-password" type="password" autocomplete="off" maxlength="128" placeholder="パスワード"><div class="settings-actions"><button id="wifi-cancel" type="button">キャンセル</button><button id="wifi-connect" type="submit" class="primary-action">接続</button></div></form>
       </section>
@@ -21,8 +22,8 @@
       </div>
     </div>
     <section class="settings-card" aria-labelledby="updates-title">
-      <div class="settings-card-head"><span class="setting-icon restart-icon" aria-hidden="true"></span><div><h2 id="updates-title">アップデート</h2><p>更新状況</p></div><button id="updates-check" type="button" disabled>確認</button></div>
-      <p id="updates-summary" class="settings-note" aria-live="polite">未確認</p><button id="updates-apply" type="button" class="primary-action" hidden disabled>更新</button>
+      <div class="settings-card-head updates-head"><span class="setting-icon restart-icon" aria-hidden="true"></span><div><h2 id="updates-title">アップデート</h2><p>更新状況</p></div><div class="updates-actions"><button id="updates-check" type="button" disabled>確認</button><button id="updates-apply" type="button" class="primary-action" hidden disabled>更新</button></div></div>
+      <p id="updates-summary" class="settings-note" role="status" aria-live="polite">未確認</p>
       <div id="updates-groups" class="updates-groups" hidden>
         <section aria-labelledby="updates-user-title"><h3 id="updates-user-title">ユーザー権限 <small>npm・mise</small></h3><div id="updates-user"></div></section>
         <section aria-labelledby="updates-admin-title"><h3 id="updates-admin-title">管理者権限 <small>APT（保存済み）・Snap・OS・SDK</small></h3><div id="updates-admin"></div></section>

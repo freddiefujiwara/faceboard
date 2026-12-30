@@ -13,7 +13,7 @@ class Element{
   close(){this.open=false;this.fire('close');}
 }
 test('settings view exercises all actions, failures, cancellation and stale responses',async t=>{
-  const ids=['levels-card','volume-row','volume-level','volume-value','brightness-row','brightness-level','brightness-value','settings-panel','settings-open','settings-close','settings-status','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','return-home-toggle','updates-check','updates-apply','updates-groups','updates-user','updates-admin','updates-summary','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
+  const ids=['levels-card','volume-row','volume-level','volume-value','brightness-row','brightness-level','brightness-value','settings-panel','settings-open','settings-close','settings-status','wifi-status','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','return-home-toggle','updates-check','updates-apply','updates-groups','updates-user','updates-admin','updates-summary','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
   const els=Object.fromEntries(ids.map(id=>[id,new Element()]));
   const get=id=>els[id];
   const yes={wifi:true,kiosk:true,restart:true,keyboard:true,updates:true,volume:true,brightness:true},no={wifi:false,kiosk:false,restart:false};
@@ -48,6 +48,8 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   get('settings-open').fire('click');await flush();await flush();
   assert.equal(get('wifi-current').textContent,'未接続');
   assert.equal(get('wifi-list').children.length,4);
+  assert.equal(get('wifi-status').textContent,'接続先を選択してください。');
+  assert.equal(get('settings-status').textContent,'');
   assert.equal(get('levels-card').hidden,false);
   assert.equal(get('volume-value').textContent,'82%');
   assert.equal(get('brightness-value').textContent,'65%');
@@ -73,15 +75,16 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   choose(1);get('wifi-password').value='test-password';
   handler=input=>{assert.equal(input.password,'test-password');return {ok:false};};
   get('wifi-form').fire('submit');await flush();
-  assert.match(get('settings-status').textContent,/接続できません/);
+  assert.match(get('wifi-status').textContent,/接続できません/);
   assert.equal(get('wifi-password').value,'');
   handler=()=>success(result(yes,{network:'Personal',networks:undefined}));
   get('wifi-password').value='retry';
   get('wifi-form').fire('submit');await flush();
   assert.equal(get('wifi-current').textContent,'Personal');
+  assert.equal(get('wifi-status').textContent,'Wi-Fiに接続しました。');
   assert.equal(get('wifi-form').hidden,true);
   handler=()=>success(result(yes,{networks:[]}));
-  get('wifi-refresh').fire('click');await flush();assert.match(get('settings-status').textContent,/見つかりません/);
+  get('wifi-refresh').fire('click');await flush();assert.match(get('wifi-status').textContent,/見つかりません/);
   handler=()=>success(result());
   get('wifi-refresh').fire('click');await flush();
   choose(2);handler=()=>success(result(yes,{network:'Guest'}));get('wifi-form').fire('submit');await flush();
@@ -115,7 +118,7 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   handler=()=>success({updateStatus:'running'});await timer();
   handler=()=>success({updateStatus:'complete'});await timer();assert.equal(get('updates-summary').textContent,'更新完了');
   get('settings-close').fire('click');handler=()=>success(result(yes,{updateStatus:'running'}));get('settings-open').fire('click');await flush();await flush();
-  handler=()=>success({updateStatus:'failed'});await timer();assert.equal(get('settings-status').dataset.error,'true');
+  handler=()=>success({updateStatus:'failed'});await timer();assert.equal(get('updates-summary').dataset.error,'true');
   get('settings-close').fire('click');handler=()=>success(result(yes,{updateStatus:'failed'}));get('settings-open').fire('click');await flush();await flush();
   assert.equal(get('updates-summary').textContent,'更新できませんでした');
   get('settings-close').fire('click');handler=()=>success(result(yes,{updateStatus:'running'}));get('settings-open').fire('click');await flush();await flush();
