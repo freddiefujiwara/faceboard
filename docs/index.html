@@ -45,6 +45,7 @@ h1{font-size:clamp(30px,4.6vw,44px);line-height:1.3;letter-spacing:.01em;margin:
 .btn.solid{background:var(--deep);border-color:var(--deep);color:#fff}
 .btn.solid:hover{background:var(--ink);border-color:var(--ink)}
 figure{margin:0}
+.video{width:100%;aspect-ratio:16/9;border-radius:16px;border:1px solid var(--line);box-shadow:0 24px 48px rgba(18,52,73,.10);background:#22303a;display:block}
 .shot img{width:100%;height:auto;display:block;border-radius:16px;border:1px solid var(--line);box-shadow:0 24px 48px rgba(18,52,73,.10)}
 section{padding:56px 0;border-top:1px solid var(--line)}
 .kicker{margin:0 0 8px;font-size:12px;letter-spacing:.14em;color:var(--soft);text-transform:uppercase}
@@ -110,6 +111,15 @@ dl.spec dd{margin-bottom:10px}
 <figure class="shot">
 <img src="screenshot.png" alt="予定のカードを表示し、左下の顔と字幕で説明しているfaceboardの画面" data-i18n-alt="shot.alt" width="1200" height="675" />
 </figure>
+</section>
+
+<section id="video">
+<p class="kicker" data-i18n="video.kicker">VIDEO</p>
+<h2 data-i18n="video.title">動画で見る</h2>
+<p class="sec-lead" data-i18n="video.sub">1万円のタブレットが、Muse専用デバイスになるまで（15秒・英語）。</p>
+<video class="video" controls preload="metadata" poster="faceboard-cm-en-poster.jpg" playsinline width="1920" height="1080">
+<source src="faceboard-cm-en.mp4" type="video/mp4" />
+</video>
 </section>
 
 <section>
@@ -193,6 +203,9 @@ const I18N = {
     "hero.lead": "顔を持つディスプレイで、あなたのAIがプレゼンテーション。天気も予定も、AIが自分から画面に出して、話しながら、顔と大きな字幕で説明します。",
     "hero.note": "Node.js 24以上。起動して http://127.0.0.1:2525 をブラウザで開きます。",
     "shot.alt": "予定のカードを表示し、左下の顔と字幕で説明しているfaceboardの画面",
+    "video.kicker": "VIDEO",
+    "video.title": "動画で見る",
+    "video.sub": "1万円のタブレットが、Muse専用デバイスになるまで（15秒・英語）。",
     "talk.kicker": "VOICE",
     "talk.title": "話しながら、画面で説明する。",
     "talk.p1": "声はAI側から出ます。faceboardは、話している間の顔と、いま話している内容を字幕で出します。",
@@ -240,6 +253,9 @@ const I18N = {
     "hero.lead": "A display with a face where your AI gives the presentation. Weather, schedules, maps: the AI puts them on the screen itself, talks, and explains with a face and large captions.",
     "hero.note": "Node.js 24 or later. Start it, then open http://127.0.0.1:2525 in a browser.",
     "shot.alt": "A faceboard screen showing a schedule card, explained by the face and caption in the lower left",
+    "video.kicker": "VIDEO",
+    "video.title": "Watch the video",
+    "video.sub": "A 10,000-yen tablet becomes a dedicated Muse device (15 seconds, English).",
     "talk.kicker": "VOICE",
     "talk.title": "It explains while it talks.",
     "talk.p1": "The voice comes from the AI. faceboard shows the speaking face and the words as they are said, in captions.",
@@ -287,6 +303,9 @@ const I18N = {
     "hero.lead": "一块带脸的显示屏，你的 AI 在这里做演示。天气、日程、地图，由 AI 自己推上屏幕，边讲边用脸和大号字幕说明。",
     "hero.note": "需要 Node.js 24 以上。启动后，在浏览器中打开 http://127.0.0.1:2525。",
     "shot.alt": "faceboard 的画面：显示日程卡片，左下角的笑脸与字幕在讲解",
+    "video.kicker": "VIDEO",
+    "video.title": "观看视频",
+    "video.sub": "一万日元的平板变成 Muse 专用设备（15 秒，英文）。",
     "talk.kicker": "VOICE",
     "talk.title": "边说边讲。",
     "talk.p1": "声音由 AI 一侧发出。faceboard 显示说话时的脸，以及正在说的内容，用字幕呈现。",

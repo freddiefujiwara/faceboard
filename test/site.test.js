@@ -55,3 +55,12 @@ test('site: related package links and footer', () => {
   assert.ok(html.includes('href="https://freddiefujiwara.com/"'));
   assert.doesNotMatch(html, /#share=|#magic=|ghp_|github_pat_|sk-[A-Za-z0-9]{20,}/);
 });
+
+test('site: English wide video is embedded with poster', () => {
+  assert.ok(html.includes('<video class="video" controls'));
+  assert.ok(html.includes('poster="faceboard-cm-en-poster.jpg"'));
+  assert.ok(html.includes('<source src="faceboard-cm-en.mp4" type="video/mp4"'));
+  for (const name of ['faceboard-cm-en.mp4', 'faceboard-cm-en-poster.jpg']) {
+    assert.ok(existsSync(path.join(root, 'docs', name)), name);
+  }
+});
