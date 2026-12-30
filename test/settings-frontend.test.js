@@ -13,7 +13,7 @@ class Element{
   close(){this.open=false;this.fire('close');}
 }
 test('settings view exercises all actions, failures, cancellation and stale responses',async t=>{
-  const ids=['settings-panel','settings-open','settings-close','settings-status','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
+  const ids=['settings-panel','settings-open','settings-close','settings-status','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','return-home-toggle','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
   const els=Object.fromEntries(ids.map(id=>[id,new Element()]));
   const get=id=>els[id];
   const yes={wifi:true,kiosk:true,restart:true,keyboard:true},no={wifi:false,kiosk:false,restart:false};
@@ -74,6 +74,8 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   assert.equal(get('keyboard-card').hidden,false);
   get('keyboard-layout').value='simple';handler=input=>{assert.deepEqual(input,{action:'keyboard',layout:'simple'});return success(result(yes,{keyboard:'simple'}));};get('keyboard-layout').fire('change');await flush();assert.equal(get('keyboard-layout').value,'simple');
   get('keyboard-layout').value='none';handler=()=>({ok:false});get('keyboard-layout').fire('change');await flush();assert.equal(get('keyboard-layout').value,'simple');
+  get('return-home-toggle').checked=true;handler=input=>{assert.deepEqual(input,{action:'returnHome',enabled:true});return success({ok:true,returnHome:true});};get('return-home-toggle').fire('change');await flush();assert.equal(get('return-home-toggle').checked,true);
+  handler=()=>({ok:false});get('return-home-toggle').checked=false;get('return-home-toggle').fire('change');await flush();assert.equal(get('return-home-toggle').checked,true);
   get('restart-app').fire('click');assert.equal(get('restart-confirm').hidden,false);
   get('restart-cancel').fire('click');assert.equal(get('restart-confirm').hidden,true);
   get('restart-app').fire('click');handler=()=>success({ok:true});get('restart-confirm-button').fire('click');await flush();assert.equal(get('settings-panel').open,false);

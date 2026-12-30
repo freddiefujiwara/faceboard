@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import http from 'node:http';
-import {readFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
 const example=JSON.parse(await readFile(new URL('../examples/yes-no.json',import.meta.url),'utf8'));
 async function setup(t,stateFile=null){
   const app=createFaceboard({stateFile});
@@ -395,4 +395,52 @@ test('notice is a short one-shot event independent of screen and overlay',async 
   assert.deepEqual(await reconnect.next(),before);assert.deepEqual(await reconnect.next(),overlay);
   await post('/overlay',{caption:'new'});
   assert.equal((await reconnect.next())[0],'overlay');
+});
+
+test('return home is opt-in and follows a completed voice call, not ordinary idle status',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'faceboard-return-home-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const stateFile=join(dir,'screen.json');
+  const mic={id:'microphone',label:'マイク',icon:'microphone',enabled:true};
+  const cross={id:'microphone',label:'×',enabled:false};
+  const other={id:'other',label:'Other',enabled:true};
+  const first=await setup(t,stateFile);
+  const {post,get}=first;
+  assert.equal((await(await post('/settings',{action:'status'})).json()).returnHome,false);
+  assert.equal((await post('/settings',{action:'returnHome',enabled:'true'})).status,400);
+  assert.equal((await post('/settings',{action:'returnHome',enabled:true},{'X-Faceboard':'0'})).status,403);
+  assert.equal((await post('/settings',{action:'returnHome',enabled:true},{Origin:'https://example.com'})).status,403);
+  const configure=async (enabled)=>assert.deepEqual(await(await post('/settings',{action:'returnHome',enabled})).json(),{ok:true,returnHome:enabled});
+  const display=async()=>await(await get('/state')).json();
+  const controls=async buttons=>assert.equal((await post('/overlay',{buttons})).status,200);
+  await post('/screen',example);
+  await controls([mic]);await controls([cross]);await controls([mic]);
+  assert.equal((await display()).screen.id,example.id);
+  await configure(true);
+  await controls([mic]);assert.equal((await display()).screen.id,example.id,'initial registration does not reset');
+  await controls([cross]);await post('/status',{id:example.id,face:{state:'idle'},caption:'おやすみなさい'});
+  assert.equal((await display()).screen.id,example.id,'farewell status does not reset early');
+  await controls([{...cross,enabled:true}]);assert.equal((await display()).screen.id,example.id);
+  await controls([{...mic,enabled:false}]);assert.equal((await display()).screen.id,example.id,'disabled mic is not ready');
+  await controls([cross]);await controls([other,mic]);
+  const idle=await display();
+  assert.equal(idle.screen.layout,'face');assert.equal(idle.screen.board,null);
+  assert.deepEqual(idle.screen.buttons,[]);assert.equal(idle.screen.face.state,'idle');
+  assert.deepEqual((await(await get('/overlay')).json()).buttons,[other,mic]);
+  assert.equal(JSON.parse(await readFile(stateFile,'utf8')).board,null);
+  assert.equal(JSON.parse(await readFile(stateFile+'.preferences.json','utf8')).returnHome,true);
+  await first.app.close();
+  const second=await setup(t,stateFile);
+  assert.equal((await(await second.post('/settings',{action:'status'})).json()).returnHome,true);
+  assert.equal((await(await second.get('/state')).json()).screen.board,null);
+  await second.post('/settings',{action:'returnHome',enabled:false});
+  await second.app.close();
+  const third=await setup(t,stateFile);
+  assert.equal((await(await third.post('/settings',{action:'status'})).json()).returnHome,false);
+  await third.app.close();
+  for(const value of ['null','{}','invalid']){
+    await writeFile(stateFile+'.preferences.json',value);
+    const next=await setup(t,stateFile);
+    assert.equal((await(await next.post('/settings',{action:'status'})).json()).returnHome,false);
+    await next.app.close();
+  }
 });
