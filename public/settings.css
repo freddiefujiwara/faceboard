@@ -45,8 +45,8 @@
 #wifi-password{width:100%;font:inherit;padding:12px 14px;border:1px solid #b7c9d3;background:#fff;border-radius:10px;color:#243f50;min-height:48px}
 .settings-actions{margin-top:10px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .settings-actions[hidden],#wifi-form[hidden],#wifi-password[hidden]{display:none}
-#settings-status{color:#526d7d;margin:0;font-size:15px;min-height:1.5em}
-#settings-status[data-error=true]{color:#9d3636}
+#settings-status,#wifi-status{color:#526d7d;margin:0;font-size:15px;min-height:1.5em}
+#settings-status[data-error=true],#wifi-status[data-error=true]{color:#9d3636}
 #settings-panel :focus-visible{outline:3px solid #52768d;outline-offset:3px}
 @media(max-width:750px){.settings-grid{grid-template-columns:1fr}.settings-shell{gap:16px}.settings-card{padding:16px}#wifi-list{max-height:32dvh}}
 @media(max-height:500px){.settings-shell{padding-top:16px;gap:12px}.settings-card{padding:15px}}
@@ -74,3 +74,11 @@ html[data-kiosk=true],html[data-kiosk=true] *{cursor:none!important}
 .level-row{display:grid;grid-template-columns:4em minmax(0,1fr) 4em;align-items:center;gap:16px;min-height:48px}
 .level-row input{width:100%;min-width:0;height:44px;margin:0;accent-color:#526d7d;touch-action:pan-y}
 .level-row output{text-align:right;font-variant-numeric:tabular-nums}
+
+#wifi-status{margin:0 0 10px;min-height:0}
+#wifi-status:empty{display:none}
+
+.updates-head{flex-wrap:wrap}
+.updates-head>div:not(.updates-actions){min-width:max-content}
+.updates-head>.updates-actions{flex:0 0 auto;display:flex;gap:8px;justify-content:flex-end;margin-left:auto}
+#updates-summary[data-error=true]{color:#9d3636}

@@ -45,6 +45,9 @@ test('real browser: gear, Wi-Fi list, password, display mode and confirmation',a
   assert.equal(await page.locator('.settings-kicker').count(),0);
 
   await page.getByRole('button',{name:/Shop Wi-Fi/}).waitFor();
+  assert.equal(await page.locator('#wifi-status').textContent(),'接続先を選択してください。');
+  assert.equal(await page.locator('#settings-status').textContent(),'');
+  assert.ok((await page.locator('#wifi-status').boundingBox()).y<(await page.locator('#wifi-list').boundingBox()).y);
   assert.ok(await page.getByRole('button',{name:/Enterprise/}).isDisabled());
   // Screenshots are optional QA evidence, generated only with an explicit path.
   if(process.env.SETTINGS_SCREENSHOT)await page.screenshot({path:process.env.SETTINGS_SCREENSHOT});
@@ -52,10 +55,15 @@ test('real browser: gear, Wi-Fi list, password, display mode and confirmation',a
   await page.getByLabel('Shop Wi-Fi').fill('bad-password');
   await page.getByRole('button',{name:'接続',exact:true}).click();
   await page.getByText(/接続できませんでした/).waitFor();
+  assert.match(await page.locator('#wifi-status').textContent(),/接続できませんでした/);
+  assert.equal(await page.locator('#settings-status').textContent(),'');
   assert.equal(await page.locator('#wifi-password').inputValue(),'');
   await page.getByLabel('Shop Wi-Fi').fill('test-password');
   await page.getByRole('button',{name:'接続',exact:true}).click();
-  await page.getByText('Wi-Fiに接続しました。').waitFor();
+  const wifiStatus=page.locator('#wifi-status');
+  await page.waitForFunction(()=>document.querySelector('#wifi-status').textContent==='Wi-Fiに接続しました。');
+  assert.equal(await wifiStatus.evaluate(el=>el.closest('section')?.contains(document.querySelector('#wifi-list'))),true);
+  assert.equal(await page.locator('#settings-status').textContent(),'');
   assert.equal(await page.locator('#wifi-current').textContent(),'Shop Wi-Fi');
   assert.equal(await page.locator('#wifi-password').inputValue(),'');
   await page.getByRole('switch',{name:/キオスクモード/}).uncheck();
@@ -189,6 +197,12 @@ test('real browser: update inventory is on demand and separates permissions',asy
     assert.match(await admin.innerText(),/Labwc[\s\S]*0.9.3 → 未確認/);
     assert.match(await page.locator('#updates-summary').innerText(),/2件/);
     assert.equal(await page.locator('#settings-panel').evaluate(e=>e.scrollWidth<=e.clientWidth),true);
+    const update=page.getByRole('button',{name:'更新',exact:true});
+    const check=page.getByRole('button',{name:'確認',exact:true});
+    assert.equal(await update.evaluate(el=>el.parentElement===document.querySelector('#updates-check').parentElement),true);
+    const ub=await update.boundingBox(),cb=await check.boundingBox();
+    assert.equal(ub.y,cb.y);assert.ok(ub.x>cb.x);
+    assert.equal(await page.locator('#settings-status').textContent(),'');
     await page.getByRole('button',{name:'更新',exact:true}).click();
     await page.getByText('更新完了',{exact:true}).first().waitFor();
     assert.equal(await page.locator('#updates-apply').isVisible(),false);

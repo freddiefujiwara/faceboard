@@ -4,6 +4,7 @@ const panel=element('settings-panel');
 const open=element('settings-open');
 const close=element('settings-close');
 const status=element('settings-status');
+const wifiStatus=element('wifi-status');
 const refresh=element('wifi-refresh');
 const list=element('wifi-list');
 const form=element('wifi-form');
@@ -41,7 +42,9 @@ const request=async input=>{
   if(!response.ok)throw Error('settings');
   return response.json();
 };
-const notice=(text,error=false)=>{status.textContent=text;status.dataset.error=String(error);};
+const notice=(text,error=false,target=status)=>{target.textContent=text;target.dataset.error=String(error);};
+const wifiNotice=(text,error=false)=>notice(text,error,wifiStatus);
+const updatesNotice=(text,error=false)=>notice(text,error,updatesSummary);
 function clearSelection(){selected=null;form.hidden=true;password.value='';}
 function setDisabled(){
   open.disabled=busy;
@@ -90,7 +93,7 @@ function showUpdates(data){
   showVersions(updatesUser,result.user);
   showVersions(updatesAdmin,result.admin);
   const time=new Date(result.checkedAt).toLocaleString('ja-JP');
-  updatesSummary.textContent='APT '+(result.aptCount===null?'未確認':result.aptCount===0?'更新なし':result.aptCount+'件')+' · '+time;
+  updatesNotice('APT '+(result.aptCount===null?'未確認':result.aptCount===0?'更新なし':result.aptCount+'件')+' · '+time);
   updatesGroups.hidden=false;
 }
 function monitorUpdate(){
@@ -103,9 +106,8 @@ function monitorUpdate(){
       if(generation!==epoch)return;
       if(data.updateStatus==='complete'||data.updateStatus==='failed'){
         updateRunning=false;
-        updatesSummary.textContent=data.updateStatus==='complete'?'更新完了':'更新できませんでした';
-        updatesGroups.hidden=true;
-        notice(updatesSummary.textContent,data.updateStatus==='failed');setDisabled();return;
+        updatesNotice(data.updateStatus==='complete'?'更新完了':'更新できませんでした',data.updateStatus==='failed');
+        updatesGroups.hidden=true;setDisabled();return;
       }
     }catch{/* The service may be restarting. Retry while the dialog is open. */}
     if(generation===epoch)monitorUpdate();
@@ -115,11 +117,11 @@ function showState(data){
   capabilities=data.capabilities;
   for(const key of Object.keys(levels))renderLevel(key,capabilities[key]?data[key]:null);
   updateRunning=data.updateStatus==='running';
-  if(updateRunning){updatesSummary.textContent='更新中…';monitorUpdate();}
-  else if(data.updateStatus==='complete')updatesSummary.textContent='更新完了';
-  else if(data.updateStatus==='failed')updatesSummary.textContent='更新できませんでした';
-  if(!capabilities.updates){updatesSummary.textContent='未対応';updatesGroups.hidden=true;}
-  else if(!updatesUser.children.length&&!data.updateStatus)updatesSummary.textContent='未確認';
+  if(updateRunning){updatesNotice('更新中…');monitorUpdate();}
+  else if(data.updateStatus==='complete')updatesNotice('更新完了');
+  else if(data.updateStatus==='failed')updatesNotice('更新できませんでした',true);
+  if(!capabilities.updates){updatesNotice('未対応');updatesGroups.hidden=true;}
+  else if(!updatesUser.children.length&&!data.updateStatus)updatesNotice('未確認');
   settingsReady=true;returnHomeMode=data.returnHome===true;returnHome.checked=returnHomeMode;
   current.textContent=capabilities.wifi?(data.network||'未接続'):'この端末では利用できません';
   kioskMode=data.kiosk===true;kiosk.checked=kioskMode;
@@ -128,23 +130,24 @@ function showState(data){
   keyboard.value=keyboardMode;
   hint.textContent=capabilities.kiosk?'変更するとブラウザを再起動します。':'この端末では変更できません。';
 }
-async function run(input,apply,message){
+async function run(input,apply,message,feedback=notice){
   if(busy)return;
-  const generation=epoch;busy=true;setDisabled();notice(message);
+  const generation=epoch;busy=true;setDisabled();feedback(message);
   try{
     const data=await request(input);
     if(generation===epoch)apply(data);
   }catch{
-    if(generation===epoch)notice(input.action==='connect'?'接続できませんでした。パスワードと電波状況を確認してください。':'操作できませんでした。もう一度お試しください。',true);
+    if(generation===epoch)feedback(input.action==='connect'?'接続できませんでした。パスワードと電波状況を確認してください。':'操作できませんでした。もう一度お試しください。',true);
   }finally{busy=false;setDisabled();}
 }
 async function load(){
   for(const key of Object.keys(levels))renderLevel(key,null);
+  wifiNotice('');
   capabilities={};updatePlan={};updatesApply.hidden=true;settingsReady=false;keyboardCard.hidden=true;clearSelection();list.replaceChildren();confirmation.hidden=true;current.textContent='';hint.textContent='';
   await run({action:'status'},data=>{showState(data);notice('');},'設定を確認中…');
   if(panel.open&&capabilities.wifi)scan();
 }
-function scan(){clearSelection();return run({action:'scan'},data=>{showState(data);showNetworks(data.networks);notice(data.networks.length?'接続先を選択してください。':'Wi-Fiが見つかりませんでした。');},'Wi-Fiを検索中…');}
+function scan(){clearSelection();return run({action:'scan'},data=>{showState(data);showNetworks(data.networks);wifiNotice(data.networks.length?'接続先を選択してください。':'Wi-Fiが見つかりませんでした。');},'Wi-Fiを検索中…',wifiNotice);}
 open.addEventListener('click',()=>{panel.showModal();load();});
 close.addEventListener('click',()=>panel.close());
 panel.addEventListener('close',()=>{epoch++;clearTimeout(pollTimer);clearSelection();confirmation.hidden=true;});
@@ -158,14 +161,14 @@ for(const [key,level] of Object.entries(levels)){
     });
   });
 }
-updatesApply.addEventListener('click',()=>run({action:'applyUpdates',versions:updatePlan},()=>{updatePlan={};updateRunning=true;updatesApply.hidden=true;updatesSummary.textContent='更新中…';notice('更新後、自動で再起動します。');monitorUpdate();},'更新を準備中…'));
-updatesCheck.addEventListener('click',()=>run({action:'updates'},data=>{showUpdates(data);notice('更新状況を確認しました。');},'更新状況を確認中…'));
+updatesApply.addEventListener('click',()=>run({action:'applyUpdates',versions:updatePlan},()=>{updatePlan={};updateRunning=true;updatesApply.hidden=true;updatesNotice('更新中…');monitorUpdate();},'更新を準備中…',updatesNotice));
+updatesCheck.addEventListener('click',()=>run({action:'updates'},data=>{showUpdates(data);},'更新状況を確認中…',updatesNotice));
 element('wifi-cancel').addEventListener('click',clearSelection);
 form.addEventListener('submit',event=>{
   event.preventDefault();if(!selected)return;
   const input={action:'connect',ssid:selected.ssid,bssid:selected.bssid,password:password.value};
   password.value='';
-  run(input,data=>{clearSelection();showState(data);showNetworks(data.networks||[]);notice('Wi-Fiに接続しました。');},'Wi-Fiに接続中…');
+  run(input,data=>{clearSelection();showState(data);showNetworks(data.networks||[]);wifiNotice('Wi-Fiに接続しました。');},'Wi-Fiに接続中…',wifiNotice);
 });
 kiosk.addEventListener('change',()=>{
   const enabled=kiosk.checked;
