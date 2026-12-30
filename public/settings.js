@@ -6,6 +6,8 @@ const close=element('settings-close');
 const status=element('settings-status');
 const wifiStatus=element('wifi-status');
 const refresh=element('wifi-refresh');
+const wifiChange=element('wifi-change');
+const wifiOptions=element('wifi-options');
 const list=element('wifi-list');
 const form=element('wifi-form');
 const password=element('wifi-password');
@@ -21,6 +23,8 @@ const restart=element('restart-app');
 const updatesCheck=element('updates-check');
 const updatesApply=element('updates-apply');
 const updatesGroups=element('updates-groups');
+const updatesDetails=element('updates-details');
+const updatesMeta=element('updates-meta');
 const updatesUser=element('updates-user');
 const updatesAdmin=element('updates-admin');
 const updatesSummary=element('updates-summary');
@@ -46,9 +50,19 @@ const notice=(text,error=false,target=status)=>{target.textContent=text;target.d
 const wifiNotice=(text,error=false)=>notice(text,error,wifiStatus);
 const updatesNotice=(text,error=false)=>notice(text,error,updatesSummary);
 function clearSelection(){selected=null;form.hidden=true;password.value='';}
+function showWifiOptions(expanded){
+  wifiOptions.hidden=!expanded;wifiChange.textContent=expanded?'閉じる':'変更';
+  wifiChange.setAttribute('aria-expanded',String(expanded));
+  if(!expanded){clearSelection();list.replaceChildren();}
+}
+function clearUpdateDetails(){
+  updatesDetails.hidden=true;updatesDetails.open=false;updatesGroups.hidden=true;
+  updatesUser.replaceChildren();updatesAdmin.replaceChildren();updatesMeta.textContent='';
+}
 function setDisabled(){
   open.disabled=busy;
   refresh.disabled=busy||!capabilities.wifi;
+  wifiChange.disabled=busy||!capabilities.wifi;
   kiosk.disabled=busy||!capabilities.kiosk;
   returnHome.disabled=busy||!settingsReady;
   restart.disabled=busy||!capabilities.restart;
@@ -93,8 +107,17 @@ function showUpdates(data){
   showVersions(updatesUser,result.user);
   showVersions(updatesAdmin,result.admin);
   const time=new Date(result.checkedAt).toLocaleString('ja-JP');
-  updatesNotice('APT '+(result.aptCount===null?'未確認':result.aptCount===0?'更新なし':result.aptCount+'件')+' · '+time);
-  updatesGroups.hidden=false;
+  const count=Object.keys(updatePlan).length;
+  const otherUpdates=[...result.user,...result.admin].some(item=>item.current&&item.candidate&&item.current!==item.candidate&&!Object.hasOwn(updatePlan,item.name));
+  const unknown=[...result.user,...result.admin].some(item=>!item.current||!item.candidate)||result.aptCount===null;
+  const parts=[];
+  if(count)parts.push('更新 '+count+'件');
+  if(result.aptCount>0)parts.push('APT '+result.aptCount+'件');
+  if(otherUpdates)parts.push('手動確認あり');
+  if(unknown)parts.push('未確認あり');
+  updatesNotice(parts.join(' · ')||'更新なし');
+  updatesMeta.textContent='APT '+(result.aptCount===null?'未確認':result.aptCount===0?'更新なし':result.aptCount+'件')+' · '+time;
+  updatesDetails.hidden=false;updatesGroups.hidden=false;
 }
 function monitorUpdate(){
   clearTimeout(pollTimer);
@@ -107,7 +130,7 @@ function monitorUpdate(){
       if(data.updateStatus==='complete'||data.updateStatus==='failed'){
         updateRunning=false;
         updatesNotice(data.updateStatus==='complete'?'更新完了':'更新できませんでした',data.updateStatus==='failed');
-        updatesGroups.hidden=true;setDisabled();return;
+        clearUpdateDetails();setDisabled();return;
       }
     }catch{/* The service may be restarting. Retry while the dialog is open. */}
     if(generation===epoch)monitorUpdate();
@@ -120,7 +143,7 @@ function showState(data){
   if(updateRunning){updatesNotice('更新中…');monitorUpdate();}
   else if(data.updateStatus==='complete')updatesNotice('更新完了');
   else if(data.updateStatus==='failed')updatesNotice('更新できませんでした',true);
-  if(!capabilities.updates){updatesNotice('未対応');updatesGroups.hidden=true;}
+  if(!capabilities.updates){updatesNotice('未対応');clearUpdateDetails();}
   else if(!updatesUser.children.length&&!data.updateStatus)updatesNotice('未確認');
   settingsReady=true;returnHomeMode=data.returnHome===true;returnHome.checked=returnHomeMode;
   current.textContent=capabilities.wifi?(data.network||'未接続'):'この端末では利用できません';
@@ -128,7 +151,7 @@ function showState(data){
   keyboardCard.hidden=!capabilities.keyboard;
   if(['code','simple','none'].includes(data.keyboard))keyboardMode=data.keyboard;
   keyboard.value=keyboardMode;
-  hint.textContent=capabilities.kiosk?'変更するとブラウザを再起動します。':'この端末では変更できません。';
+  hint.textContent=capabilities.kiosk?'変更するとブラウザが再起動します':'この端末では変更できません';
 }
 async function run(input,apply,message,feedback=notice){
   if(busy)return;
@@ -142,15 +165,18 @@ async function run(input,apply,message,feedback=notice){
 }
 async function load(){
   for(const key of Object.keys(levels))renderLevel(key,null);
-  wifiNotice('');
+  wifiNotice('');showWifiOptions(false);clearUpdateDetails();updatesNotice('未確認');
   capabilities={};updatePlan={};updatesApply.hidden=true;settingsReady=false;keyboardCard.hidden=true;clearSelection();list.replaceChildren();confirmation.hidden=true;current.textContent='';hint.textContent='';
   await run({action:'status'},data=>{showState(data);notice('');},'設定を確認中…');
-  if(panel.open&&capabilities.wifi)scan();
 }
 function scan(){clearSelection();return run({action:'scan'},data=>{showState(data);showNetworks(data.networks);wifiNotice(data.networks.length?'接続先を選択してください。':'Wi-Fiが見つかりませんでした。');},'Wi-Fiを検索中…',wifiNotice);}
 open.addEventListener('click',()=>{panel.showModal();load();});
 close.addEventListener('click',()=>panel.close());
 panel.addEventListener('close',()=>{epoch++;clearTimeout(pollTimer);clearSelection();confirmation.hidden=true;});
+wifiChange.addEventListener('click',()=>{
+  const expanded=wifiOptions.hidden;showWifiOptions(expanded);wifiNotice('');
+  if(expanded)scan();
+});
 refresh.addEventListener('click',scan);
 for(const [key,level] of Object.entries(levels)){
   level.input.addEventListener('input',()=>{level.output.textContent=level.input.value+'%';});
@@ -168,7 +194,7 @@ form.addEventListener('submit',event=>{
   event.preventDefault();if(!selected)return;
   const input={action:'connect',ssid:selected.ssid,bssid:selected.bssid,password:password.value};
   password.value='';
-  run(input,data=>{clearSelection();showState(data);showNetworks(data.networks||[]);wifiNotice('Wi-Fiに接続しました。');},'Wi-Fiに接続中…',wifiNotice);
+  run(input,data=>{clearSelection();showState(data);showWifiOptions(false);wifiNotice('Wi-Fiに接続しました。');},'Wi-Fiに接続中…',wifiNotice);
 });
 kiosk.addEventListener('change',()=>{
   const enabled=kiosk.checked;

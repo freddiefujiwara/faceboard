@@ -8,12 +8,13 @@ class Element{
   replaceChildren(){this.children=[];}
   append(...items){this.children.push(...items);}
   querySelectorAll(){return this.children;}
+  setAttribute(name,value){this[name]=value;}
   focus(){this.focused=true;}
   showModal(){this.open=true;}
   close(){this.open=false;this.fire('close');}
 }
 test('settings view exercises all actions, failures, cancellation and stale responses',async t=>{
-  const ids=['levels-card','volume-row','volume-level','volume-value','brightness-row','brightness-level','brightness-value','settings-panel','settings-open','settings-close','settings-status','wifi-status','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','return-home-toggle','updates-check','updates-apply','updates-groups','updates-user','updates-admin','updates-summary','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
+  const ids=['levels-card','volume-row','volume-level','volume-value','brightness-row','brightness-level','brightness-value','settings-panel','settings-open','settings-close','settings-status','wifi-status','wifi-change','wifi-options','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','return-home-toggle','updates-check','updates-apply','updates-groups','updates-details','updates-meta','updates-user','updates-admin','updates-summary','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
   const els=Object.fromEntries(ids.map(id=>[id,new Element()]));
   const get=id=>els[id];
   const yes={wifi:true,kiosk:true,restart:true,keyboard:true,updates:true,volume:true,brightness:true},no={wifi:false,kiosk:false,restart:false};
@@ -46,6 +47,11 @@ test('settings view exercises all actions, failures, cancellation and stale resp
 
   handler=input=>success(input.action==='status'?result(yes,{network:'Connected'}):result());
   get('settings-open').fire('click');await flush();await flush();
+  assert.equal(get('wifi-current').textContent,'Connected');
+  assert.equal(get('wifi-options').hidden,true);
+  assert.equal(get('wifi-list').children.length,0);
+  get('wifi-change').fire('click');await flush();
+  assert.equal(get('wifi-options').hidden,false);
   assert.equal(get('wifi-current').textContent,'未接続');
   assert.equal(get('wifi-list').children.length,4);
   assert.equal(get('wifi-status').textContent,'接続先を選択してください。');
@@ -84,7 +90,10 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   assert.equal(get('wifi-status').textContent,'Wi-Fiに接続しました。');
   assert.equal(get('wifi-form').hidden,true);
   handler=()=>success(result(yes,{networks:[]}));
-  get('wifi-refresh').fire('click');await flush();assert.match(get('wifi-status').textContent,/見つかりません/);
+  assert.equal(get('wifi-options').hidden,true);
+  get('wifi-change').fire('click');await flush();assert.match(get('wifi-status').textContent,/見つかりません/);
+  get('wifi-change').fire('click');assert.equal(get('wifi-options').hidden,true);
+  get('wifi-change').fire('click');await flush();
   handler=()=>success(result());
   get('wifi-refresh').fire('click');await flush();
   choose(2);handler=()=>success(result(yes,{network:'Guest'}));get('wifi-form').fire('submit');await flush();
@@ -107,8 +116,8 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   assert.equal(get('updates-admin').children[0].children[1].children[0].textContent,'未確認');
   assert.equal(get('updates-user').children[1].children[1].textContent,'3.14.11 · ');
   assert.equal(get('updates-user').children[1].children[1].children[0].textContent,'更新なし');
-  assert.match(get('updates-summary').textContent,/APT 未確認/);
-  handler=()=>success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[],admin:[],aptCount:0}});get('updates-check').fire('click');await flush();assert.match(get('updates-summary').textContent,/APT 更新なし/);
+  assert.match(get('updates-summary').textContent,/未確認あり/);assert.match(get('updates-summary').textContent,/手動確認あり/);assert.match(get('updates-meta').textContent,/APT 未確認/);assert.equal(get('updates-details').open,false);assert.equal(get('updates-details').hidden,false);
+  handler=()=>success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[],admin:[],aptCount:0}});get('updates-check').fire('click');await flush();assert.equal(get('updates-summary').textContent,'更新なし');
   handler=()=>success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[],admin:[],aptCount:2}});get('updates-check').fire('click');await flush();assert.match(get('updates-summary').textContent,/APT 2件/);
   handler=()=>success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[{name:'faceboard',source:'npm',current:'1.0.10',candidate:'1.0.11'},{name:'unknown',current:null,candidate:null},{name:'unchanged',current:'1.0.0',candidate:'1.0.0'}],admin:[],aptCount:0,updateable:['faceboard','unknown','unchanged']}});
   get('updates-check').fire('click');await flush();assert.equal(get('updates-apply').hidden,false);assert.equal(get('updates-apply').disabled,false);

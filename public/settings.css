@@ -82,3 +82,40 @@ html[data-kiosk=true],html[data-kiosk=true] *{cursor:none!important}
 .updates-head>div:not(.updates-actions){min-width:max-content}
 .updates-head>.updates-actions{flex:0 0 auto;display:flex;gap:8px;justify-content:flex-end;margin-left:auto}
 #updates-summary[data-error=true]{color:#9d3636}
+
+/* Three groups, daily controls first; disclose detail only on demand. */
+.settings-shell{max-width:1024px;padding:clamp(16px,3.5vw,38px);gap:16px}
+.settings-header{align-items:center}
+.settings-header>div{display:flex;align-items:center;gap:18px}
+.settings-brand{width:122px;margin:0}
+.settings-header h1{font-size:24px;letter-spacing:0}
+.settings-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+.settings-card{padding:20px;border-radius:16px;box-shadow:none}
+.group-title{font-size:14px;letter-spacing:.06em;color:#627986;margin:0 0 12px;font-weight:650}
+.settings-row strong,.level-row strong{font-size:16px;font-weight:600}
+.settings-row{min-height:58px;padding:8px 0;gap:12px}
+.settings-row small{font-size:12px;margin-top:3px}
+.level-row{grid-template-columns:3.4em minmax(0,1fr) 3.2em;gap:10px;min-height:58px;border-top:1px solid #e1e9ed}
+.level-row input{min-height:44px}
+.settings-levels{gap:0}
+.settings-card-head{min-height:58px;margin:0;gap:10px}
+.settings-card-head h3{font-size:16px;font-weight:600;margin:0 0 3px}
+.wifi-section{border-top:1px solid #e1e9ed;padding-top:5px}
+.wifi-head .setting-icon{width:32px;height:32px;border-radius:9px}
+.wifi-head .setting-icon::before{width:18px;height:18px}
+.wifi-tools{display:flex;justify-content:flex-end;margin:4px 0 8px}
+#wifi-status{margin:3px 0 8px;font-size:13px}
+#wifi-options[hidden],#updates-details[hidden]{display:none}
+.maintenance-card .updates-head{border-top:1px solid #e1e9ed}
+.maintenance-card .updates-head>div:first-child{min-width:0}
+.updates-actions button{white-space:nowrap}
+#updates-details{margin:5px 0 10px;padding:0}
+#updates-details summary{color:#526d7d;font-size:14px;cursor:pointer;min-height:44px;display:list-item;align-content:center}
+.updates-groups{margin-top:10px}
+.restart-row{padding-bottom:0}
+#restart-confirm{align-items:center}
+#restart-confirm .settings-note{margin:0 auto 0 0}
+#settings-status{font-size:14px;min-height:0}
+#settings-status:empty{display:none}
+@media(max-width:750px){.settings-grid{grid-template-columns:1fr;gap:12px}.settings-shell{gap:12px}.settings-card{padding:14px}.settings-header>div{gap:12px}.settings-brand{width:100px}.settings-header h1{font-size:22px}.settings-card-head{gap:8px}.updates-head{flex-wrap:wrap}.updates-head>.updates-actions{margin-left:auto}}
+@media(max-width:360px){.settings-header>div{gap:8px}.settings-brand{width:88px}.level-row{gap:5px}.settings-card-head>div{min-width:0}}
