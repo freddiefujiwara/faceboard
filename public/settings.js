@@ -12,12 +12,13 @@ const current=element('wifi-current');
 const selectedLabel=element('wifi-selected');
 const connect=element('wifi-connect');
 const kiosk=element('kiosk-toggle');
+const returnHome=element('return-home-toggle');
 const hint=element('kiosk-hint');
 const keyboardCard=element('keyboard-card');
 const keyboard=element('keyboard-layout');
 const restart=element('restart-app');
 const confirmation=element('restart-confirm');
-let capabilities={},selected=null,busy=false,kioskMode=false,keyboardMode="simple",epoch=0;
+let capabilities={},selected=null,busy=false,kioskMode=false,keyboardMode="simple",returnHomeMode=false,settingsReady=false,epoch=0;
 
 const request=async input=>{
   const response=await fetch('/settings',{method:'POST',headers:{'Content-Type':'application/json','X-Faceboard':'1'},body:JSON.stringify(input)});
@@ -30,6 +31,7 @@ function setDisabled(){
   open.disabled=busy;
   refresh.disabled=busy||!capabilities.wifi;
   kiosk.disabled=busy||!capabilities.kiosk;
+  returnHome.disabled=busy||!settingsReady;
   restart.disabled=busy||!capabilities.restart;
   keyboard.disabled=busy||!capabilities.keyboard;
   connect.disabled=busy;
@@ -52,6 +54,7 @@ function showNetworks(networks){
 }
 function showState(data){
   capabilities=data.capabilities;
+  settingsReady=true;returnHomeMode=data.returnHome===true;returnHome.checked=returnHomeMode;
   current.textContent=capabilities.wifi?(data.network||'未接続'):'この端末では利用できません';
   kioskMode=data.kiosk===true;kiosk.checked=kioskMode;
   keyboardCard.hidden=!capabilities.keyboard;
@@ -70,7 +73,7 @@ async function run(input,apply,message){
   }finally{busy=false;setDisabled();}
 }
 async function load(){
-  capabilities={};keyboardCard.hidden=true;clearSelection();list.replaceChildren();confirmation.hidden=true;current.textContent='';hint.textContent='';
+  capabilities={};settingsReady=false;keyboardCard.hidden=true;clearSelection();list.replaceChildren();confirmation.hidden=true;current.textContent='';hint.textContent='';
   await run({action:'status'},data=>{showState(data);notice('');},'設定を確認中…');
   if(panel.open&&capabilities.wifi)scan();
 }
@@ -89,6 +92,10 @@ form.addEventListener('submit',event=>{
 kiosk.addEventListener('change',()=>{
   const enabled=kiosk.checked;
   run({action:'kiosk',enabled},data=>{kioskMode=data.kiosk;kiosk.checked=kioskMode;notice('表示モードの切替を受け付けました。');},'表示モードを変更中…').then(()=>{kiosk.checked=kioskMode;});
+});
+returnHome.addEventListener('change',()=>{
+  const enabled=returnHome.checked;
+  run({action:'returnHome',enabled},data=>{returnHomeMode=data.returnHome;notice('ホームの表示設定を保存しました。');},'設定を保存中…').then(()=>{returnHome.checked=returnHomeMode;});
 });
 keyboard.addEventListener('change',()=>{
   const layout=keyboard.value;

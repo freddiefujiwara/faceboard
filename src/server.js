@@ -40,6 +40,11 @@ function load(stateFile) {
   if (!stateFile || !fs.existsSync(stateFile)) return idleScreen();
   return normalizeScreen(JSON.parse(fs.readFileSync(stateFile, 'utf8')));
 }
+function readReturnHome(filename) {
+  if (!filename) return false;
+  try { return JSON.parse(fs.readFileSync(filename,'utf8'))?.returnHome===true; }
+  catch { return false; }
+}
 function save(stateFile, screen) {
   if (!stateFile) return;
   fs.mkdirSync(path.dirname(stateFile), {recursive:true, mode:0o700});
@@ -52,6 +57,10 @@ function save(stateFile, screen) {
 export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsCommand=null, displayModeFile=null, kiosk=false}={}) {
   const settings=createSettings(settingsCommand);
   readKioskMode(displayModeFile,kiosk);
+  // Keep this preference separate from the displayed board. A missing or
+  // invalid settings file retains the previous (keep content) behavior.
+  const preferenceFile=stateFile ? stateFile+'.preferences.json' : null;
+  let returnHome=readReturnHome(preferenceFile);
   let screen = load(stateFile);
   let revision = randomUUID();
   let pressed = null;
@@ -75,6 +84,12 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
     const patch=normalizeOverlayPatch(input);
     if (Object.hasOwn(patch,'buttons')) {
       // A new explicit control configuration cancels undelivered old actions.
+      // The voice control becomes a close button during a call and a
+      // microphone again only when the provider returns to waiting.
+      // Do not infer call end from an idle face, a transcript or a button press.
+      const callEnded=overlay.buttons.some(b=>b.id==='microphone'&&b.label==='×')&&
+        patch.buttons.some(b=>b.id==='microphone'&&b.icon==='microphone'&&b.enabled);
+      if(returnHome&&callEnded)replace(idleScreen());
       overlayQueue.length=0;
       overlay={...overlay,...patch,revision:randomUUID()};
     } else overlay={...overlay,...patch};
@@ -165,7 +180,14 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
       if(req.method==='POST'&&route==='/settings'){
         if(req.headers['x-faceboard']!=='1')throw httpError(403,'Missing faceboard header');
         if(Number(req.headers['content-length'])>4096)throw httpError(413,'Request too large');
-        return json(res,200,await settings(await body(req,4096)));
+        const input=await body(req,4096);
+        if(input?.action==='returnHome'){
+          if(typeof input.enabled!=='boolean')throw httpError(400,'Invalid return home setting');
+          save(preferenceFile,{returnHome:input.enabled});
+          returnHome=input.enabled;
+          return json(res,200,{ok:true,returnHome});
+        }
+        return json(res,200,{...await settings(input),returnHome});
       }
       if (req.method === 'POST' && ['/screen','/status','/press','/overlay','/overlay/press','/notice'].includes(route)) {
         if (req.headers['x-faceboard'] !== '1') throw httpError(403,'Missing faceboard header');

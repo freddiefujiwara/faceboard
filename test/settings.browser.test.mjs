@@ -75,7 +75,7 @@ test('real browser: missing device adapter is safe, narrow touch layout and back
   await page.getByRole('button',{name:'設定',exact:true}).click();
   await page.getByText('この端末では利用できません').waitFor();
   assert.ok(await page.getByRole('button',{name:'再検索'}).isDisabled());
-  assert.ok(await page.getByRole('switch').isDisabled());
+  assert.ok(await page.getByRole('switch',{name:/キオスクモード/}).isDisabled());
   assert.equal(await page.locator('#keyboard-card').isVisible(),false);
   assert.ok(await page.getByRole('button',{name:/アプリを再起動/}).isDisabled());
   assert.equal(await page.locator('#settings-panel').evaluate(e=>e.scrollWidth<=e.clientWidth),true);
@@ -106,4 +106,35 @@ test('real browser: cursor hidden across kiosk screen and dialog, visible in nor
   await writeFile(mode,'{"kiosk":true}');
   await page.reload();
   assert.equal(await cursor('#board'),'none');
+});
+
+test('real browser: return home toggle resets the board only after voice controls return to idle',async t=>{
+  const app=createFaceboard();app.server.listen(0,'127.0.0.1');await once(app.server,'listening');t.after(()=>app.close());
+  const base='http://127.0.0.1:'+app.server.address().port;
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'reduce'});
+  await page.goto(base);
+  const post=async(route,data)=>assert.equal((await fetch(base+route,{method:'POST',headers:{'Content-Type':'application/json','X-Faceboard':'1'},body:JSON.stringify(data)})).status,200);
+  const mic={id:'microphone',label:'マイク',icon:'microphone',enabled:true},cross={id:'microphone',label:'×',enabled:true};
+  const board={faceboard:1,layout:'content',id:'demo-return',board:{schema:1,demo:true,objects:[{id:'card',type:'rect',x:0,y:0,w:1200,h:675,color:'#123456'}]}};
+  const toggle=page.getByRole('switch',{name:/通話終了時にホームへ戻る/});
+  const settings=async()=>{await page.getByRole('button',{name:'設定',exact:true}).click();await toggle.waitFor();await page.waitForFunction(()=>!document.querySelector('#return-home-toggle').disabled);};
+  await settings();assert.equal(await toggle.isChecked(),false);
+  await toggle.check();await page.getByText('ホームの表示設定を保存しました。').waitFor();
+  await page.getByRole('button',{name:'戻る'}).click();
+  await post('/overlay',{buttons:[cross]});await post('/screen',board);
+  await page.waitForFunction(()=>document.querySelector('#screen').dataset.layout==='content');
+  await post('/status',{id:board.id,face:{state:'idle'},caption:'おやすみなさい'});
+  await page.getByText('おやすみなさい',{exact:true}).waitFor();
+  assert.equal(await page.locator('#screen').getAttribute('data-layout'),'content');
+  await post('/overlay',{buttons:[mic]});
+  await page.waitForFunction(()=>document.querySelector('#screen').dataset.layout==='face');
+  await page.reload();await settings();assert.equal(await toggle.isChecked(),true);
+  await toggle.uncheck();await page.getByText('ホームの表示設定を保存しました。').waitFor();
+  await page.getByRole('button',{name:'戻る'}).click();
+  await post('/overlay',{buttons:[cross]});await post('/screen',board);
+  await page.waitForFunction(()=>document.querySelector('#screen').dataset.layout==='content');
+  await post('/overlay',{buttons:[mic]});
+  await page.getByRole('button',{name:'マイク',exact:true}).waitFor();
+  assert.equal(await page.locator('#screen').getAttribute('data-layout'),'content');
 });

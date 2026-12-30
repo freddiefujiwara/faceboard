@@ -186,3 +186,7 @@ mode file to the server with `--display-mode-file`. A kiosk launch hides
 the mouse cursor across the entire Faceboard screen, while a normal
 window keeps the cursor. Missing or invalid mode files keep the kiosk
 default. A normal display without this option keeps its mouse cursor.
+
+### Return home after a voice call
+
+In Settings, turn on **通話終了時にホームへ戻る** to show the waiting face after a call. Turn it off to keep the last board. This is off by default and is saved beside the screen state. The voice control uses id `microphone`: a label of `×` during a call, then an enabled microphone icon when ready for the next call. That transition returns home when enabled; a caption or an idle face status alone does not.
