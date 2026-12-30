@@ -14,12 +14,13 @@ test('site: title and OGP point at the product page', () => {
 });
 
 test('site: logo, screenshot and OGP files exist and are referenced relatively', () => {
-  for (const name of ['logo.svg', 'ogp.svg', 'ogp.png', 'screenshot.png']) {
+  for (const name of ['logo.svg', 'ogp.svg', 'ogp.png', 'screenshot.png', 'screenshot-talking.png']) {
     assert.ok(existsSync(path.join(root, 'docs', name)), name);
   }
   assert.ok(html.includes('<link rel="icon" href="logo.svg"'));
   assert.ok(html.includes('<img class="mark" src="logo.svg"'));
   assert.ok(html.includes('<img src="screenshot.png"'));
+  assert.ok(html.includes('<img src="screenshot-talking.png"'));
   assert.ok(!html.includes('src="/faceboard/logo.svg"'));
 });
 
@@ -31,15 +32,17 @@ test('site: three language buttons and a translation for every key', () => {
     ...html.matchAll(/data-i18n="([^"]+)"/g),
     ...html.matchAll(/data-i18n-alt="([^"]+)"/g),
   ].map((m) => m[1]);
-  assert.ok(keys.length >= 5);
+  assert.ok(keys.length >= 20);
   for (const key of new Set(keys)) {
     const occurrences = html.split(`"${key}":`).length - 1;
     assert.equal(occurrences, 3, key);
   }
 });
 
-test('site: one start command and the local URL', () => {
-  assert.ok(html.includes('npx faceboard serve'));
+test('site: start command, usage commands and the local URL', () => {
+  for (const cmd of ['npx faceboard serve', 'faceboard show', 'faceboard wait', 'faceboard idle']) {
+    assert.ok(html.includes(cmd), cmd);
+  }
   assert.ok(html.includes('127.0.0.1:2525'));
 });
 
