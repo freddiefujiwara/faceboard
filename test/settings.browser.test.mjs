@@ -44,6 +44,10 @@ test('real browser: gear, Wi-Fi list, password, display mode and confirmation',a
   assert.equal(createHash('sha256').update(Buffer.from(logo.split(',')[1],'base64')).digest('hex'),'2c3bf8b6eb2af7f8a3564a3ef8ac624be41286f7c376a5bcd9273636902d0066','same PNG as Faceboard UI 1.0.4 wordmark');
   assert.equal(await page.locator('.settings-kicker').count(),0);
 
+  await page.waitForFunction(()=>!document.querySelector('#wifi-change').disabled);
+  assert.equal(await page.locator('#wifi-list button').count(),0);
+  assert.equal(await page.locator('#wifi-options').isVisible(),false);
+  await page.getByRole('button',{name:'変更',exact:true}).click();
   await page.getByRole('button',{name:/Shop Wi-Fi/}).waitFor();
   assert.equal(await page.locator('#wifi-status').textContent(),'接続先を選択してください。');
   assert.equal(await page.locator('#settings-status').textContent(),'');
@@ -71,11 +75,11 @@ test('real browser: gear, Wi-Fi list, password, display mode and confirmation',a
   await page.getByLabel(/画面キーボード/).selectOption('simple');
   await page.getByText('キーボードを変更しました。').waitFor();
   assert.equal(await page.locator('#keyboard-layout').inputValue(),'simple');
-  await page.getByRole('button',{name:/アプリを再起動/}).click();
+  await page.locator('#restart-app').click();
   await page.getByRole('button',{name:'キャンセル'}).click();
   assert.equal(await page.locator('#restart-confirm').isVisible(),false);
-  await page.getByRole('button',{name:/アプリを再起動/}).click();
-  await page.getByRole('button',{name:'再起動',exact:true}).click();
+  await page.locator('#restart-app').click();
+  await page.locator('#restart-confirm-button').click();
   await page.locator('#settings-panel').waitFor({state:'hidden'});
   const requests=(await readFile(log,'utf8')).trim().split('\n').map(JSON.parse);
   assert.deepEqual(requests.map(x=>x.action),['status','scan','connect','connect','kiosk','keyboard','restart']);
@@ -92,10 +96,10 @@ test('real browser: missing device adapter is safe, narrow touch layout and back
   await page.goto('http://127.0.0.1:'+app.server.address().port);
   await page.getByRole('button',{name:'設定',exact:true}).click();
   await page.getByText('この端末では利用できません').waitFor();
-  assert.ok(await page.getByRole('button',{name:'再検索'}).isDisabled());
+  assert.ok(await page.locator('#wifi-change').isDisabled());
   assert.ok(await page.getByRole('switch',{name:/キオスクモード/}).isDisabled());
   assert.equal(await page.locator('#keyboard-card').isVisible(),false);
-  assert.ok(await page.getByRole('button',{name:/アプリを再起動/}).isDisabled());
+  assert.ok(await page.locator('#restart-app').isDisabled());
   assert.equal(await page.locator('#settings-panel').evaluate(e=>e.scrollWidth<=e.clientWidth),true);
   const brand=page.getByRole('img',{name:'faceboard',exact:true});
   await brand.evaluate(img=>img.decode());
@@ -189,6 +193,9 @@ test('real browser: update inventory is on demand and separates permissions',asy
     await page.waitForFunction(()=>!document.querySelector('#updates-check').disabled);
     assert.equal(await page.locator('#updates-user .version-row').count(),0);
     await page.getByRole('button',{name:'確認',exact:true}).click();
+    await page.locator('#updates-details').waitFor();
+    assert.equal(await page.locator('#updates-details').evaluate(e=>e.open),false);
+    await page.getByText('バージョンの詳細',{exact:true}).click();
     const user=page.getByRole('region',{name:/ユーザー権限/});
     const admin=page.getByRole('region',{name:/管理者権限/});
     await user.getByText('Node.js').waitFor();
@@ -239,4 +246,47 @@ test('real browser: touch-sized volume and brightness sliders use the local sett
   await brightness.fill('65');await page.waitForFunction(()=>document.querySelector('#brightness-value').textContent==='65%'&&!document.querySelector('#brightness-level').disabled);
   assert.equal(await page.locator('#settings-panel').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
   assert.deepEqual((await readFile(log,'utf8')).trim().split('\n').map(JSON.parse),[{action:'status'},{action:'volume',percent:85},{action:'brightness',percent:44},{action:'brightness',percent:65}]);
+});
+
+test('real browser: minimal layout keeps daily controls visible, hides optional details until requested',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'faceboard-minimal-layout-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const helper=join(dir,'helper'),log=join(dir,'actions');
+  await writeFile(helper,`#!/usr/bin/env node
+  import fs from 'node:fs';
+  let s='';for await(const c of process.stdin)s+=c;
+  const x=JSON.parse(s);fs.appendFileSync(${JSON.stringify(log)},x.action+'\\n');
+  if(x.action==='updates')console.log(JSON.stringify({ok:true,updates:{checkedAt:'2026-12-30T06:00:00Z',user:[{name:'faceboard',current:'1.0.12',candidate:'1.0.12'},{name:'Node.js',current:'24.24.0',candidate:'24.24.0'}],admin:[{name:'Labwc',current:'0.9.3',candidate:'0.9.3'}],aptCount:0,updateable:[]}}));
+  else console.log(JSON.stringify({ok:true,capabilities:{wifi:true,kiosk:true,restart:true,keyboard:true,updates:true,volume:true,brightness:true},network:'Home Wi-Fi',kiosk:true,returnHome:true,keyboard:'simple',volume:65,brightness:40,networks:[]}));
+  `,{mode:0o700});
+  const app=createFaceboard({settingsCommand:helper});app.server.listen(0,'127.0.0.1');await once(app.server,'listening');t.after(()=>app.close());
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});t.after(()=>browser.close());
+  for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
+    const page=await browser.newPage({viewport,hasTouch:true});
+    await page.goto('http://127.0.0.1:'+app.server.address().port);
+    await page.getByRole('button',{name:'設定',exact:true}).click();
+    await page.waitForFunction(()=>!document.querySelector('#updates-check').disabled);
+    assert.equal(await page.locator('#wifi-options').isVisible(),false);
+    assert.equal(await page.locator('#updates-details').isVisible(),false);
+    assert.equal(await page.locator('#wifi-current').textContent(),'Home Wi-Fi');
+    await page.getByRole('button',{name:'確認',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('#updates-summary').textContent==='更新なし');
+    assert.equal(await page.locator('#updates-apply').isVisible(),false);
+    assert.equal(await page.locator('#updates-groups').isVisible(),false);
+    const geometry=await page.locator('#settings-panel').evaluate(el=>({width:el.clientWidth,scrollWidth:el.scrollWidth,height:el.clientHeight,scrollHeight:el.scrollHeight,sections:[...el.querySelectorAll('.settings-grid > section,.maintenance-card')].map(x=>({top:x.getBoundingClientRect().top,left:x.getBoundingClientRect().left,bottom:x.getBoundingClientRect().bottom,right:x.getBoundingClientRect().right}))}));
+    assert.ok(geometry.scrollWidth<=geometry.width);
+    const [device,display,maintenance]=geometry.sections;
+    if(viewport.width>750){
+      assert.equal(device.top,display.top);assert.ok(device.right<=display.left);
+      assert.ok(maintenance.top>=device.bottom&&maintenance.top>=display.bottom);
+      assert.ok(geometry.scrollHeight<=geometry.height,'default landscape view fits without scrolling');
+    }else assert.ok(device.bottom<=display.top&&display.bottom<=maintenance.top);
+    const screenshot=process.env.MINIMAL_SETTINGS_SCREENSHOT_PREFIX;
+    if(screenshot)await page.screenshot({path:screenshot+'-'+viewport.width+'.png'});
+    await page.getByText('バージョンの詳細',{exact:true}).click();
+    assert.equal(await page.locator('#updates-groups').isVisible(),true);
+    await page.getByText('バージョンの詳細',{exact:true}).click();
+    assert.equal(await page.locator('#updates-groups').isVisible(),false);
+    await page.close();
+  }
+  assert.deepEqual((await readFile(log,'utf8')).trim().split('\n'),['status','updates','status','updates']);
 });
