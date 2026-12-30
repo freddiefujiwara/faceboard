@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {mkdtemp,writeFile,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -34,6 +35,15 @@ test('real browser: gear, Wi-Fi list, password, display mode and confirmation',a
   assert.ok(box.x<25&&box.y>700,'gear is at bottom left');
   await gear.click();
   await page.getByRole('heading',{name:'設定',exact:true}).waitFor();
+  const brand=page.getByRole('img',{name:'faceboard',exact:true});
+  await brand.waitFor();
+  await brand.evaluate(img=>img.decode());
+  assert.deepEqual(await brand.evaluate(img=>[img.naturalWidth,img.naturalHeight]),[300,49]);
+  const logo=await brand.getAttribute('src');
+  assert.match(logo,/^data:image\/png;base64,/);
+  assert.equal(createHash('sha256').update(Buffer.from(logo.split(',')[1],'base64')).digest('hex'),'2c3bf8b6eb2af7f8a3564a3ef8ac624be41286f7c376a5bcd9273636902d0066','same PNG as Faceboard UI 1.0.4 wordmark');
+  assert.equal(await page.locator('.settings-kicker').count(),0);
+
   await page.getByRole('button',{name:/Shop Wi-Fi/}).waitFor();
   assert.ok(await page.getByRole('button',{name:/Enterprise/}).isDisabled());
   // Screenshots are optional QA evidence, generated only with an explicit path.
@@ -79,6 +89,12 @@ test('real browser: missing device adapter is safe, narrow touch layout and back
   assert.equal(await page.locator('#keyboard-card').isVisible(),false);
   assert.ok(await page.getByRole('button',{name:/アプリを再起動/}).isDisabled());
   assert.equal(await page.locator('#settings-panel').evaluate(e=>e.scrollWidth<=e.clientWidth),true);
+  const brand=page.getByRole('img',{name:'faceboard',exact:true});
+  await brand.evaluate(img=>img.decode());
+  const brandBox=await brand.boundingBox();
+  const backBox=await page.getByRole('button',{name:'戻る'}).boundingBox();
+  assert.ok(brandBox.width>0&&brandBox.x+brandBox.width<=backBox.x,'logo and back button do not overlap');
+
   await page.getByRole('button',{name:'戻る'}).click();
   assert.equal(await page.locator('#settings-panel').isVisible(),false);
 });
