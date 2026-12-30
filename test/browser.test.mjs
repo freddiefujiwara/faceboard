@@ -411,6 +411,7 @@ test('real Chromium: disconnected status wins over notice and expired speech in 
   const mic=page.locator('[data-control-id=microphone]');
   await post('/overlay',{caption:'old speech',buttons:[{id:'microphone',label:'マイク',enabled:true,icon:'microphone'}]});await shows('old speech');
   const healthyBox=await mic.boundingBox();
+  await page.evaluate(()=>{window.reconnectMarker=true;});
   await post('/notice',{text:'音量 85%'});await shows('音量 85%');
   let release;const gate=new Promise(r=>release=r);
   await page.route('**/events',async route=>{await gate;await route.continue();});
@@ -425,6 +426,7 @@ test('real Chromium: disconnected status wins over notice and expired speech in 
   await page.waitForFunction(()=>document.querySelector('#connection').textContent==='');
   await page.waitForFunction(()=>!document.querySelector('[data-control-id=microphone]').disabled);
   await shows('');
+  assert.equal(await page.evaluate(()=>window.reconnectMarker),true,'same instance reconnect must not reload');
   await post('/overlay',{caption:'fresh speech'});await shows('fresh speech');
   assert.equal(await page.locator('#caption').getAttribute('aria-live'),'polite');
 });

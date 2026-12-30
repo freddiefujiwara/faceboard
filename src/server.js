@@ -61,6 +61,7 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
   // invalid settings file retains the previous (keep content) behavior.
   const preferenceFile=stateFile ? stateFile+'.preferences.json' : null;
   let returnHome=readReturnHome(preferenceFile);
+  const instanceId = randomUUID();
   let screen = load(stateFile);
   let revision = randomUUID();
   let pressed = null;
@@ -160,7 +161,7 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
         if (route === '/events') {
           if (streams.size >= 16) throw httpError(429,'Too many streams');
           res.writeHead(200,{...headers,'Content-Type':'text/event-stream','Connection':'keep-alive'});
-          res.write('event: screen\ndata: '+JSON.stringify(snapshot())+'\n\n');
+          res.write('event: screen\ndata: '+JSON.stringify(snapshot())+'\nid: '+instanceId+'\n\n');
           res.write('event: overlay\ndata: '+JSON.stringify(overlay)+'\n\n');
           streams.add(res); res.on('close',()=>streams.delete(res)); return;
         }
