@@ -207,7 +207,14 @@ drawInitial('idle');
 renderCaption();
 globalThis.addEventListener('resize',()=>{repaint();repaintMini();});
 const events=new EventSource('/events');
-events.addEventListener('screen',event=>{online=true;delete connection.dataset.disconnected;connection.textContent='';apply(JSON.parse(event.data));disableControls();});
+let serverInstance=null;
+events.addEventListener('screen',event=>{
+  // A reconnect to the same server preserves the DOM. A new server may
+  // serve different HTML/JS: refresh once, after it is reachable.
+  if(serverInstance!==null&&event.lastEventId!==serverInstance){events.close();globalThis.location.reload();return;}
+  serverInstance=event.lastEventId;
+  online=true;delete connection.dataset.disconnected;connection.textContent='';apply(JSON.parse(event.data));disableControls();
+});
 events.addEventListener('notice',event=>showNotice(JSON.parse(event.data)));
 events.addEventListener('overlay',event=>applyOverlay(JSON.parse(event.data)));
 events.addEventListener('status',event=>{const value=JSON.parse(event.data);if(current?.revision===value.revision){renderStatus(value.face,value.caption);if(!current.screen.board)drawInitial(value.face.state);}});

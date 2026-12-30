@@ -78,12 +78,16 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   get('return-home-toggle').checked=true;handler=input=>{assert.deepEqual(input,{action:'returnHome',enabled:true});return success({ok:true,returnHome:true});};get('return-home-toggle').fire('change');await flush();assert.equal(get('return-home-toggle').checked,true);
   handler=()=>({ok:false});get('return-home-toggle').checked=false;get('return-home-toggle').fire('change');await flush();assert.equal(get('return-home-toggle').checked,true);
   assert.equal(get('updates-check').disabled,false);
-  handler=input=>{assert.deepEqual(input,{action:'updates'});return success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[{name:'Node.js',source:'mise',current:'24.0.0',candidate:'24.1.0'}],admin:[{name:'OS',source:'OS',current:null,candidate:null}],aptCount:null}});};
+  handler=input=>{assert.deepEqual(input,{action:'updates'});return success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[{name:'Node.js',source:'mise',current:'24.0.0',candidate:'24.1.0'},{name:'Python',source:'mise',current:'3.14.11',candidate:'3.14.11'}],admin:[{name:'OS',source:'OS',current:null,candidate:null}],aptCount:null}});};
   get('updates-check').fire('click');await flush();
   assert.equal(get('updates-user').children[0].children[0].textContent,'Node.js');
   assert.equal(get('updates-admin').children[0].children[1].textContent,'— → ');
+  assert.equal(get('updates-admin').children[0].children[1].children[0].textContent,'未確認');
+  assert.equal(get('updates-user').children[1].children[1].textContent,'3.14.11 · ');
+  assert.equal(get('updates-user').children[1].children[1].children[0].textContent,'更新なし');
   assert.match(get('updates-summary').textContent,/APT 未確認/);
-  handler=()=>success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[],admin:[],aptCount:0}});get('updates-check').fire('click');await flush();assert.match(get('updates-summary').textContent,/0件/);
+  handler=()=>success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[],admin:[],aptCount:0}});get('updates-check').fire('click');await flush();assert.match(get('updates-summary').textContent,/APT 更新なし/);
+  handler=()=>success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[],admin:[],aptCount:2}});get('updates-check').fire('click');await flush();assert.match(get('updates-summary').textContent,/APT 2件/);
   get('restart-app').fire('click');assert.equal(get('restart-confirm').hidden,false);
   get('restart-cancel').fire('click');assert.equal(get('restart-confirm').hidden,true);
   get('restart-app').fire('click');handler=()=>success({ok:true});get('restart-confirm-button').fire('click');await flush();assert.equal(get('settings-panel').open,false);

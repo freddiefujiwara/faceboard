@@ -126,7 +126,9 @@ test('2. SSE disconnect: reconnects after a server restart and a tab reload, res
   assert.equal(await page.locator('#caption').getAttribute('aria-live'),'off');
   assertInside(await layoutReport(page), 'offline banner');
 
+  const navigation=page.waitForEvent('framenavigated',{predicate:frame=>frame===page.mainFrame(),timeout:15000});
   const second = await start(t, {stateFile}, port);
+  await navigation; // a new instance reloads assets, no manual refresh required
   await banner.waitFor({state:'hidden', timeout:15000});
   await page.waitForFunction(() => !document.querySelector('#buttons button')?.disabled);
   assert.equal(await caption(page), '再起動しても残る質問');

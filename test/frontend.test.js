@@ -36,7 +36,8 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   class Events {
     constructor(path){assert.equal(path,'/events');this.handlers={};sse=this;}
     addEventListener(type,fn){this.handlers[type]=fn;}
-    emit(type,data){this.handlers[type]({data:JSON.stringify(data)});}
+    emit(type,data,lastEventId='instance-a'){this.handlers[type]({data:JSON.stringify(data),lastEventId});}
+    close(){this.closed=true;}
   }
   const pendingImages=[];
   const idleImages=new Set(idleBoard.objects.filter(o=>o.type==='image').map(o=>o.src));
@@ -45,9 +46,11 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
     async decode(){assert(idleImages.has(this.value),'only validated built-in images use decode');}
   }
   let request;
-  const old={document:globalThis.document,EventSource:globalThis.EventSource,Image:globalThis.Image,fetch:globalThis.fetch,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,matchMedia:globalThis.matchMedia,addEventListener:globalThis.addEventListener};
+  let reloads=0;
+  const old={location:globalThis.location,document:globalThis.document,EventSource:globalThis.EventSource,Image:globalThis.Image,fetch:globalThis.fetch,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,matchMedia:globalThis.matchMedia,addEventListener:globalThis.addEventListener};
   let resizeHandler;
   Object.assign(globalThis,{
+    location:{reload:()=>reloads++},
     document:{querySelector:s=>els[s.slice(1)],createElement:tag=>{assert.equal(tag,'button');return new Element();}},
     EventSource:Events,Image:Img,
     addEventListener:(type,fn)=>{assert.equal(type,'resize');resizeHandler=fn;fn();},
@@ -302,4 +305,6 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   sse.emit('overlay',{caption:'Animated',buttons:[],revision:'o5',avatar});
   sse.emit('overlay',{caption:null,buttons:[],revision:'o5',avatar:null});
   await flush();assert.equal(mini.hidden,true);resizeHandler();
+  sse.onerror();sse.emit('screen',{...snapshot,revision:'same'},'instance-a');assert.equal(reloads,0);
+  sse.onerror();sse.emit('screen',{...snapshot,revision:'new'},'instance-b');assert.equal(reloads,1);assert.equal(sse.closed,true);
 });
