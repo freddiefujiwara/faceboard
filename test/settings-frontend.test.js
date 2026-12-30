@@ -142,6 +142,7 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   let finish;
   handler=()=>new Promise(resolve=>finish=resolve);
   get('settings-open').fire('click');get('wifi-refresh').fire('click');
+  assert.equal(get('settings-open').disabled,false,'gear stays pressable while busy');
   get('settings-close').fire('click');finish(success(result()));await flush();assert.equal(get('settings-panel').open,false);
   handler=()=>new Promise(resolve=>finish=resolve);
   get('settings-open').fire('click');get('settings-close').fire('click');finish({ok:false});await flush();
