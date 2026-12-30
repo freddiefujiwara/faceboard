@@ -63,9 +63,10 @@ function showVersions(target,rows){
   for(const item of rows){
     const line=document.createElement('div');line.className='version-row';
     const name=document.createElement('strong');name.textContent=item.name;
-    const versions=document.createElement('span');versions.textContent=(item.current||'—')+' → ';
+    const unchanged=Boolean(item.current&&item.current===item.candidate);
+    const versions=document.createElement('span');versions.textContent=(item.current||'—')+(unchanged?' · ':' → ');
     const candidate=document.createElement('span');candidate.dataset.candidate='';
-    candidate.textContent=item.candidate||'—';
+    candidate.textContent=unchanged?'更新なし':(item.candidate||'未確認');
     versions.append(candidate);line.append(name,versions);target.append(line);
   }
 }
@@ -74,7 +75,7 @@ function showUpdates(data){
   showVersions(updatesUser,result.user);
   showVersions(updatesAdmin,result.admin);
   const time=new Date(result.checkedAt).toLocaleString('ja-JP');
-  updatesSummary.textContent='現在 → 候補（— 未確認） · APT '+(result.aptCount===null?'未確認':result.aptCount+'件')+' · '+time;
+  updatesSummary.textContent='APT '+(result.aptCount===null?'未確認':result.aptCount===0?'更新なし':result.aptCount+'件')+' · '+time;
   updatesGroups.hidden=false;
 }
 function showState(data){
