@@ -10,11 +10,11 @@ const html = readFileSync(path.join(root, 'docs/index.html'), 'utf8');
 test('site: title and OGP point at the product page', () => {
   assert.match(html, /<title>faceboard/);
   assert.ok(html.includes('content="https://freddiefujiwara.com/faceboard/"'));
-  assert.ok(html.includes('content="https://freddiefujiwara.com/faceboard/ogp.svg"'));
+  assert.ok(html.includes('content="https://freddiefujiwara.com/faceboard/ogp.png"'));
 });
 
 test('site: logo, favicon and OGP files exist and are referenced relatively', () => {
-  for (const name of ['logo.svg', 'ogp.svg']) {
+  for (const name of ['logo.svg', 'ogp.svg', 'ogp.png']) {
     assert.ok(existsSync(path.join(root, 'docs', name)), name);
   }
   assert.ok(html.includes('<link rel="icon" href="logo.svg"'));
