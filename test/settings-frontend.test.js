@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+class Element{
+  constructor(){this.children=[];this.handlers={};this.dataset={};this.hidden=false;this.open=false;this.disabled=false;this.value='';}
+  addEventListener(type,handler){this.handlers[type]=handler;}
+  fire(type){return this.handlers[type]?.({preventDefault(){}});}
+  replaceChildren(){this.children=[];}
+  append(...items){this.children.push(...items);}
+  querySelectorAll(){return this.children;}
+  focus(){this.focused=true;}
+  showModal(){this.open=true;}
+  close(){this.open=false;this.fire('close');}
+}
+test('settings view exercises all actions, failures, cancellation and stale responses',async t=>{
+  const ids=['settings-panel','settings-open','settings-close','settings-status','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','kiosk-hint','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
+  const els=Object.fromEntries(ids.map(id=>[id,new Element()]));
+  const get=id=>els[id];
+  const yes={wifi:true,kiosk:true,restart:true},no={wifi:false,kiosk:false,restart:false};
+  const network=(ssid,security,active=false)=>({ssid,security,active,bssid:'12:34:56:78:9a:bc',signal:50});
+  const rows=[network('Connected','psk',true),network('Personal','psk'),network('Guest','open'),network('Enterprise','unsupported')];
+  let handler;
+  const original={document:globalThis.document,fetch:globalThis.fetch};
+  globalThis.document={getElementById:get,createElement:()=>new Element()};
+  globalThis.fetch=async(url,options)=>{
+    assert.equal(url,'/settings');
+    assert.equal(options.headers['X-Faceboard'],'1');
+    return handler(JSON.parse(options.body));
+  };
+  t.after(()=>Object.assign(globalThis,original));
+  const success=data=>({ok:true,json:async()=>data});
+  const result=(capabilities=yes,extra={})=>({capabilities,kiosk:true,network:null,networks:rows,...extra});
+  handler=()=>success(result(no,{kiosk:null}));
+  await import('../public/settings.js');
+  get('settings-open').fire('click');await flush();
+  assert.equal(get('wifi-current').textContent,'この端末では利用できません');
+  assert.equal(get('wifi-refresh').disabled,true);
+  get('settings-close').fire('click');
+  assert.equal(get('settings-panel').open,false);
+
+  handler=input=>success(input.action==='status'?result(yes,{network:'Connected'}):result());
+  get('settings-open').fire('click');await flush();await flush();
+  assert.equal(get('wifi-current').textContent,'未接続');
+  assert.equal(get('wifi-list').children.length,4);
+  assert.equal(get('wifi-list').children[3].disabled,true);
+  const choose=index=>get('wifi-list').children[index].fire('click');
+  get('wifi-form').fire('submit');assert.equal(get('wifi-form').hidden,true);
+  choose(1);assert.equal(get('wifi-password').focused,true);
+  get('wifi-password').value='will-be-cleared';
+  get('wifi-cancel').fire('click');assert.equal(get('wifi-password').value,'');
+  choose(2);assert.equal(get('wifi-password').hidden,true);
+  get('wifi-cancel').fire('click');
+  choose(1);get('wifi-password').value='test-password';
+  handler=input=>{assert.equal(input.password,'test-password');return {ok:false};};
+  get('wifi-form').fire('submit');await flush();
+  assert.match(get('settings-status').textContent,/接続できません/);
+  assert.equal(get('wifi-password').value,'');
+  handler=()=>success(result(yes,{network:'Personal',networks:undefined}));
+  get('wifi-password').value='retry';
+  get('wifi-form').fire('submit');await flush();
+  assert.equal(get('wifi-current').textContent,'Personal');
+  assert.equal(get('wifi-form').hidden,true);
+  handler=()=>success(result(yes,{networks:[]}));
+  get('wifi-refresh').fire('click');await flush();assert.match(get('settings-status').textContent,/見つかりません/);
+  handler=()=>success(result());
+  get('wifi-refresh').fire('click');await flush();
+  choose(2);handler=()=>success(result(yes,{network:'Guest'}));get('wifi-form').fire('submit');await flush();
+  assert.equal(get('wifi-current').textContent,'Guest');
+
+  get('kiosk-toggle').checked=false;handler=input=>success(result(yes,{kiosk:input.enabled}));get('kiosk-toggle').fire('change');await flush();assert.equal(get('kiosk-toggle').checked,false);
+  handler=()=>({ok:false});get('kiosk-toggle').checked=true;get('kiosk-toggle').fire('change');await flush();assert.equal(get('kiosk-toggle').checked,false);
+  assert.match(get('settings-status').textContent,/操作できません/);
+  get('restart-app').fire('click');assert.equal(get('restart-confirm').hidden,false);
+  get('restart-cancel').fire('click');assert.equal(get('restart-confirm').hidden,true);
+  get('restart-app').fire('click');handler=()=>success({ok:true});get('restart-confirm-button').fire('click');await flush();assert.equal(get('settings-panel').open,false);
+
+  let finish;
+  handler=()=>new Promise(resolve=>finish=resolve);
+  get('settings-open').fire('click');get('wifi-refresh').fire('click');
+  get('settings-close').fire('click');finish(success(result()));await flush();assert.equal(get('settings-panel').open,false);
+  handler=()=>new Promise(resolve=>finish=resolve);
+  get('settings-open').fire('click');get('settings-close').fire('click');finish({ok:false});await flush();
+  handler=()=>({ok:false});get('settings-open').fire('click');await flush();assert.equal(get('settings-status').dataset.error,'true');
+});

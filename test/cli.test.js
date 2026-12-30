@@ -89,3 +89,15 @@ test('default port 2525 serves and receives CLI commands without port flags', {t
   assert.equal(JSON.parse((await invoke(['status'])).out).screen.id,'nico');
   p.kill('SIGTERM');assert.equal((await result).code,0);
 });
+
+test('actual serve CLI enables an explicit settings adapter',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'faceboard-settings-cli-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const command=join(dir,'settings');
+  await writeFile(command,'#!/usr/bin/env node\nlet request="";for await(const c of process.stdin)request+=c;console.log(JSON.stringify({ok:true,action:JSON.parse(request).action}));',{mode:0o700});
+  const port=await freePort();
+  const {p,result}=launch(['serve','--port',String(port),'--state-file',join(dir,'state'),'--settings-command',command]);
+  t.after(()=>p.kill());await once(p.stdout,'data');
+  const response=await fetch('http://127.0.0.1:'+port+'/settings',{method:'POST',headers:{'X-Faceboard':'1','Content-Type':'application/json'},body:'{"action":"status"}'});
+  assert.deepEqual(await response.json(),{ok:true,action:'status'});
+  p.kill('SIGTERM');assert.equal((await result).code,0);
+});

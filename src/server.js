@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {createSettings} from './settings.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -13,7 +14,7 @@ const boardJsonDir = path.dirname(fileURLToPath(import.meta.resolve('board-json'
 // Serve only the standalone browser module, not the Node tool entry point.
 const faceboardUiDir = path.dirname(fileURLToPath(import.meta.resolve('faceboard-ui')));
 const js='text/javascript; charset=utf-8';
-const assets = new Map([['/',[path.join(publicDir,'index.html'),'text/html; charset=utf-8']], ['/app.js',[path.join(publicDir,'app.js'),js]], ['/faceboard-ui/initial-boards.mjs',[path.join(faceboardUiDir,'initial-boards.mjs'),js]], ['/board-adapter.js',[path.join(publicDir,'board-adapter.js'),js]], ['/style.css',[path.join(publicDir,'style.css'),'text/css; charset=utf-8']],
+const assets = new Map([['/',[path.join(publicDir,'index.html'),'text/html; charset=utf-8']], ['/app.js',[path.join(publicDir,'app.js'),js]], ['/faceboard-ui/initial-boards.mjs',[path.join(faceboardUiDir,'initial-boards.mjs'),js]], ['/board-adapter.js',[path.join(publicDir,'board-adapter.js'),js]], ['/style.css',[path.join(publicDir,'style.css'),'text/css; charset=utf-8']], ['/settings.css',[path.join(publicDir,'settings.css'),'text/css; charset=utf-8']], ['/settings.js',[path.join(publicDir,'settings.js'),js]],
   ...['animation','geometry','index','renderer','shapes','validation'].map(name=>['/board-json/'+name+'.mjs',[path.join(boardJsonDir,name+'.mjs'),js]])]);
 const headers = {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
   'Content-Security-Policy':"default-src 'none'; script-src 'self' 'sha256-l9vNOg6UxKIKu0Rb8Myv8xTQ9EhKfruEzjiXiZveTyU='; style-src 'self'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
@@ -23,13 +24,13 @@ function json(res, status, value) {
   res.writeHead(status, {...headers, 'Content-Type':'application/json; charset=utf-8'});
   res.end(JSON.stringify(value));
 }
-async function body(req) {
+async function body(req,limit=MAX_BYTES) {
   if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw httpError(415, 'Expected application/json');
   let size = 0;
   const chunks = [];
   for await (const chunk of req.iterator({destroyOnReturn:false})) {
     size += chunk.length;
-    if (size > MAX_BYTES) {req.resume(); throw httpError(413, 'Request too large');}
+    if (size > limit) {req.resume(); throw httpError(413, 'Request too large');}
     chunks.push(chunk);
   }
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
@@ -48,7 +49,8 @@ function save(stateFile, screen) {
     fs.renameSync(tmp, stateFile);
   } finally { fs.rmSync(tmp, {force:true}); }
 }
-export function createFaceboard({stateFile=null, heartbeatMs=15000}={}) {
+export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsCommand=null}={}) {
+  const settings=createSettings(settingsCommand);
   let screen = load(stateFile);
   let revision = randomUUID();
   let pressed = null;
@@ -154,6 +156,11 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000}={}) {
           if (pressed) return json(res,200,{reason:'already_delivered'});
           return addWaiter(res,timeout);
         }
+      }
+      if(req.method==='POST'&&route==='/settings'){
+        if(req.headers['x-faceboard']!=='1')throw httpError(403,'Missing faceboard header');
+        if(Number(req.headers['content-length'])>4096)throw httpError(413,'Request too large');
+        return json(res,200,await settings(await body(req,4096)));
       }
       if (req.method === 'POST' && ['/screen','/status','/press','/overlay','/overlay/press','/notice'].includes(route)) {
         if (req.headers['x-faceboard'] !== '1') throw httpError(403,'Missing faceboard header');
