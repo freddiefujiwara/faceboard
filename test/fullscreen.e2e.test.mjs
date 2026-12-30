@@ -311,7 +311,8 @@ test('7. a delayed first SSE screen never shows an old HTML face or a blank Canv
     await waitForBoard(page, [1200, 675], [[600, 337]], [[248, 250, 250, 255]], 'startup');
     await waitForCrispCanvas(page, 'startup');
     assertFullScreen(await backing(page), 'startup');
-    assert.equal(await page.getByRole('button').count(), 0);
+    assert.equal(await page.getByRole('button').count(), 1);
+    assert.equal(await page.getByRole('button',{name:'設定',exact:true}).count(),1,'settings remain available before the connection');
     assert.equal(await page.locator('#face-state').textContent(), 'idle');
   } finally { release(); }
   await page.getByRole('button', {name:'はい', exact:true}).waitFor();

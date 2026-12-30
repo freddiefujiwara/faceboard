@@ -158,3 +158,31 @@ device volume. The device sends its real volume as text.
 Connection messages also use the same caption area. Connection errors take
 priority over a notice or spoken text. The status is still read by a screen
 reader. When the connection returns, the current caption is shown again.
+
+### Local settings
+
+The gear at the bottom left opens the same settings screen on each device.
+The screen works without Internet access as long as the local Faceboard
+server is running. Unsupported device actions are disabled.
+
+To enable device operations, pass an absolute path to the reviewed local
+settings adapter:
+
+```sh
+faceboard serve --settings-command /home/user/.local/bin/faceboard-settings
+```
+
+The adapter receives one JSON request on standard input and returns one
+JSON response on standard output. Faceboard does not run network or
+system commands itself. The allowed actions are `status`, `scan`,
+`connect`, `kiosk`, and `restart`. Wi-Fi credentials are sent only
+to the local adapter via stdin, and are not saved by Faceboard.
+The adapter must run as the desktop user, not root. Do not expose the
+server outside the local device. The OS-specific adapter lives in
+[faceboard-setup](https://github.com/freddiefujiwara/faceboard-setup).
+
+When a device has a separate browser launcher, pass the same absolute
+mode file to the server with `--display-mode-file`. A kiosk launch hides
+the mouse cursor across the entire Faceboard screen, while a normal
+window keeps the cursor. Missing or invalid mode files keep the kiosk
+default. A normal display without this option keeps its mouse cursor.
