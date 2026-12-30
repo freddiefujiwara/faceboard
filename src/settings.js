@@ -6,7 +6,7 @@ const appRoot=fileURLToPath(new URL('../',import.meta.url));
 
 const unavailable={ok:true,capabilities:{wifi:false,kiosk:false,restart:false},network:null,kiosk:null};
 const error=(status,message)=>Object.assign(new Error(message),{status});
-const actions=new Set(['status','scan','connect','kiosk','restart','keyboard','updates','applyUpdates','updateStatus']);
+const actions=new Set(['status','scan','connect','kiosk','restart','keyboard','updates','applyUpdates','updateStatus','volume','brightness']);
 
 export function settingsInput(value) {
   if (!value || typeof value!=='object' || Array.isArray(value) || !actions.has(value.action)) throw error(400,'Invalid settings request');
@@ -20,6 +20,11 @@ export function settingsInput(value) {
   if(value.action==='kiosk'){
     if(typeof value.enabled!=='boolean')throw error(400,'Invalid display mode');
     return {action:value.action,enabled:value.enabled};
+  }
+  if(value.action==='volume'||value.action==='brightness'){
+    const min=value.action==='brightness'?5:0,max=value.action==='volume'?200:100;
+    if(!Number.isInteger(value.percent)||value.percent<min||value.percent>max)throw error(400,'Invalid level');
+    return {action:value.action,percent:value.percent};
   }
   if(value.action==='keyboard'){
     if(!['code','simple','none'].includes(value.layout))throw error(400,'Invalid keyboard layout');

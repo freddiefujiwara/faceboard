@@ -68,3 +68,9 @@ html[data-kiosk=true],html[data-kiosk=true] *{cursor:none!important}
 .version-row span{font-size:14px;text-align:right;line-height:1.4}
 .version-row [data-candidate]{color:#526d7d;font-weight:600}
 @media(max-width:750px){.updates-groups{grid-template-columns:1fr;gap:14px}}
+
+.settings-levels{display:grid;gap:4px}
+.settings-levels[hidden],.level-row[hidden]{display:none}
+.level-row{display:grid;grid-template-columns:4em minmax(0,1fr) 4em;align-items:center;gap:16px;min-height:48px}
+.level-row input{width:100%;min-width:0;height:44px;margin:0;accent-color:#526d7d;touch-action:pan-y}
+.level-row output{text-align:right;font-variant-numeric:tabular-nums}

@@ -13,10 +13,10 @@ class Element{
   close(){this.open=false;this.fire('close');}
 }
 test('settings view exercises all actions, failures, cancellation and stale responses',async t=>{
-  const ids=['settings-panel','settings-open','settings-close','settings-status','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','return-home-toggle','updates-check','updates-apply','updates-groups','updates-user','updates-admin','updates-summary','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
+  const ids=['levels-card','volume-row','volume-level','volume-value','brightness-row','brightness-level','brightness-value','settings-panel','settings-open','settings-close','settings-status','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','return-home-toggle','updates-check','updates-apply','updates-groups','updates-user','updates-admin','updates-summary','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
   const els=Object.fromEntries(ids.map(id=>[id,new Element()]));
   const get=id=>els[id];
-  const yes={wifi:true,kiosk:true,restart:true,keyboard:true,updates:true},no={wifi:false,kiosk:false,restart:false};
+  const yes={wifi:true,kiosk:true,restart:true,keyboard:true,updates:true,volume:true,brightness:true},no={wifi:false,kiosk:false,restart:false};
   const network=(ssid,security,active=false)=>({ssid,security,active,bssid:'12:34:56:78:9a:bc',signal:50});
   const rows=[network('Connected','psk',true),network('Personal','psk'),network('Guest','open'),network('Enterprise','unsupported')];
   let handler;
@@ -32,11 +32,12 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   };
   t.after(()=>Object.assign(globalThis,original));
   const success=data=>({ok:true,json:async()=>data});
-  const result=(capabilities=yes,extra={})=>({capabilities,kiosk:true,keyboard:"code",network:null,networks:rows,...extra});
+  const result=(capabilities=yes,extra={})=>({capabilities,kiosk:true,keyboard:"code",network:null,networks:rows,volume:82,brightness:65,...extra});
   handler=()=>success(result(no,{kiosk:null}));
   await import('../public/settings.js');
   get('settings-open').fire('click');await flush();
   assert.equal(get('wifi-current').textContent,'この端末では利用できません');
+  assert.equal(get('levels-card').hidden,true);
   assert.equal(get('wifi-refresh').disabled,true);
   assert.equal(get('keyboard-card').hidden,true);
   assert.equal(get('updates-check').disabled,true);
@@ -47,6 +48,20 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   get('settings-open').fire('click');await flush();await flush();
   assert.equal(get('wifi-current').textContent,'未接続');
   assert.equal(get('wifi-list').children.length,4);
+  assert.equal(get('levels-card').hidden,false);
+  assert.equal(get('volume-value').textContent,'82%');
+  assert.equal(get('brightness-value').textContent,'65%');
+  assert.equal(get('volume-level').disabled,false);
+  get('volume-level').value='43';get('volume-level').fire('input');
+  assert.equal(get('volume-value').textContent,'43%');
+  handler=input=>{assert.deepEqual(input,{action:'volume',percent:43});return success({volume:43});};
+  get('volume-level').fire('change');await flush();assert.equal(get('volume-value').textContent,'43%');
+  get('brightness-level').value='40';get('brightness-level').fire('input');
+  handler=()=>({ok:false});get('brightness-level').fire('change');await flush();
+  assert.equal(get('brightness-value').textContent,'65%');
+  handler=input=>{assert.deepEqual(input,{action:'brightness',percent:44});return success({brightness:45});};
+  get('brightness-level').value='44';get('brightness-level').fire('change');await flush();
+  assert.equal(get('brightness-value').textContent,'45%');
   assert.equal(get('wifi-list').children[3].disabled,true);
   const choose=index=>get('wifi-list').children[index].fire('click');
   get('wifi-form').fire('submit');assert.equal(get('wifi-form').hidden,true);

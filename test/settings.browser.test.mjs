@@ -196,3 +196,33 @@ test('real browser: update inventory is on demand and separates permissions',asy
   }
   assert.deepEqual((await readFile(log,'utf8')).trim().split('\n'),['status','updates','applyUpdates','updateStatus','status','updates','applyUpdates','updateStatus']);
 });
+
+test('real browser: touch-sized volume and brightness sliders use the local settings route and readback',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'faceboard-levels-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const helper=join(dir,'helper'),log=join(dir,'log');
+  await writeFile(helper,`#!/usr/bin/env node
+  import fs from 'node:fs';
+  let s='';for await(const c of process.stdin)s+=c;
+  const x=JSON.parse(s);fs.appendFileSync(${JSON.stringify(log)},JSON.stringify(x)+'\\n');
+  if(x.action==='volume'||x.action==='brightness'){
+    if(x.percent===44) console.log(JSON.stringify({ok:false}));
+    else console.log(JSON.stringify({ok:true,[x.action]:x.percent}));
+  }else console.log(JSON.stringify({ok:true,capabilities:{wifi:false,volume:true,brightness:true},volume:70,brightness:45}));
+  `,{mode:0o700});
+  const app=createFaceboard({settingsCommand:helper});app.server.listen(0,'127.0.0.1');await once(app.server,'listening');t.after(()=>app.close());
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+  await page.goto('http://127.0.0.1:'+app.server.address().port);
+  await page.getByRole('button',{name:'設定',exact:true}).click();
+  const volume=page.getByRole('slider',{name:'音量',exact:true}),brightness=page.getByRole('slider',{name:'明るさ',exact:true});
+  await volume.waitFor();await brightness.waitFor();
+  assert.equal(await volume.inputValue(),'70');
+  assert.equal(await brightness.inputValue(),'45');
+  assert.ok((await volume.boundingBox()).height>=44);
+  await volume.fill('85');await page.waitForFunction(()=>document.querySelector('#volume-value').textContent==='85%'&&!document.querySelector('#volume-level').disabled);
+  await brightness.fill('44');await page.getByText(/操作できませんでした/).waitFor();
+  assert.equal(await brightness.inputValue(),'45');
+  await brightness.fill('65');await page.waitForFunction(()=>document.querySelector('#brightness-value').textContent==='65%'&&!document.querySelector('#brightness-level').disabled);
+  assert.equal(await page.locator('#settings-panel').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  assert.deepEqual((await readFile(log,'utf8')).trim().split('\n').map(JSON.parse),[{action:'status'},{action:'volume',percent:85},{action:'brightness',percent:44},{action:'brightness',percent:65}]);
+});
