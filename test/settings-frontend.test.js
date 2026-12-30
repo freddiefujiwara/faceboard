@@ -13,10 +13,10 @@ class Element{
   close(){this.open=false;this.fire('close');}
 }
 test('settings view exercises all actions, failures, cancellation and stale responses',async t=>{
-  const ids=['settings-panel','settings-open','settings-close','settings-status','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','kiosk-hint','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
+  const ids=['settings-panel','settings-open','settings-close','settings-status','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
   const els=Object.fromEntries(ids.map(id=>[id,new Element()]));
   const get=id=>els[id];
-  const yes={wifi:true,kiosk:true,restart:true},no={wifi:false,kiosk:false,restart:false};
+  const yes={wifi:true,kiosk:true,restart:true,keyboard:true},no={wifi:false,kiosk:false,restart:false};
   const network=(ssid,security,active=false)=>({ssid,security,active,bssid:'12:34:56:78:9a:bc',signal:50});
   const rows=[network('Connected','psk',true),network('Personal','psk'),network('Guest','open'),network('Enterprise','unsupported')];
   let handler;
@@ -29,12 +29,13 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   };
   t.after(()=>Object.assign(globalThis,original));
   const success=data=>({ok:true,json:async()=>data});
-  const result=(capabilities=yes,extra={})=>({capabilities,kiosk:true,network:null,networks:rows,...extra});
+  const result=(capabilities=yes,extra={})=>({capabilities,kiosk:true,keyboard:"code",network:null,networks:rows,...extra});
   handler=()=>success(result(no,{kiosk:null}));
   await import('../public/settings.js');
   get('settings-open').fire('click');await flush();
   assert.equal(get('wifi-current').textContent,'この端末では利用できません');
   assert.equal(get('wifi-refresh').disabled,true);
+  assert.equal(get('keyboard-card').hidden,true);
   get('settings-close').fire('click');
   assert.equal(get('settings-panel').open,false);
 
@@ -70,6 +71,9 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   get('kiosk-toggle').checked=false;handler=input=>success(result(yes,{kiosk:input.enabled}));get('kiosk-toggle').fire('change');await flush();assert.equal(get('kiosk-toggle').checked,false);
   handler=()=>({ok:false});get('kiosk-toggle').checked=true;get('kiosk-toggle').fire('change');await flush();assert.equal(get('kiosk-toggle').checked,false);
   assert.match(get('settings-status').textContent,/操作できません/);
+  assert.equal(get('keyboard-card').hidden,false);
+  get('keyboard-layout').value='simple';handler=input=>{assert.deepEqual(input,{action:'keyboard',layout:'simple'});return success(result(yes,{keyboard:'simple'}));};get('keyboard-layout').fire('change');await flush();assert.equal(get('keyboard-layout').value,'simple');
+  get('keyboard-layout').value='none';handler=()=>({ok:false});get('keyboard-layout').fire('change');await flush();assert.equal(get('keyboard-layout').value,'simple');
   get('restart-app').fire('click');assert.equal(get('restart-confirm').hidden,false);
   get('restart-cancel').fire('click');assert.equal(get('restart-confirm').hidden,true);
   get('restart-app').fire('click');handler=()=>success({ok:true});get('restart-confirm-button').fire('click');await flush();assert.equal(get('settings-panel').open,false);

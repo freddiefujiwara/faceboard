@@ -13,9 +13,11 @@ const selectedLabel=element('wifi-selected');
 const connect=element('wifi-connect');
 const kiosk=element('kiosk-toggle');
 const hint=element('kiosk-hint');
+const keyboardCard=element('keyboard-card');
+const keyboard=element('keyboard-layout');
 const restart=element('restart-app');
 const confirmation=element('restart-confirm');
-let capabilities={},selected=null,busy=false,kioskMode=false,epoch=0;
+let capabilities={},selected=null,busy=false,kioskMode=false,keyboardMode="simple",epoch=0;
 
 const request=async input=>{
   const response=await fetch('/settings',{method:'POST',headers:{'Content-Type':'application/json','X-Faceboard':'1'},body:JSON.stringify(input)});
@@ -29,6 +31,7 @@ function setDisabled(){
   refresh.disabled=busy||!capabilities.wifi;
   kiosk.disabled=busy||!capabilities.kiosk;
   restart.disabled=busy||!capabilities.restart;
+  keyboard.disabled=busy||!capabilities.keyboard;
   connect.disabled=busy;
   for(const button of list.querySelectorAll('button'))button.disabled=busy||button.dataset.unsupported==='true';
 }
@@ -51,6 +54,9 @@ function showState(data){
   capabilities=data.capabilities;
   current.textContent=capabilities.wifi?(data.network||'未接続'):'この端末では利用できません';
   kioskMode=data.kiosk===true;kiosk.checked=kioskMode;
+  keyboardCard.hidden=!capabilities.keyboard;
+  if(['code','simple','none'].includes(data.keyboard))keyboardMode=data.keyboard;
+  keyboard.value=keyboardMode;
   hint.textContent=capabilities.kiosk?'変更するとブラウザを再起動します。':'この端末では変更できません。';
 }
 async function run(input,apply,message){
@@ -64,7 +70,7 @@ async function run(input,apply,message){
   }finally{busy=false;setDisabled();}
 }
 async function load(){
-  capabilities={};clearSelection();list.replaceChildren();confirmation.hidden=true;current.textContent='';hint.textContent='';
+  capabilities={};keyboardCard.hidden=true;clearSelection();list.replaceChildren();confirmation.hidden=true;current.textContent='';hint.textContent='';
   await run({action:'status'},data=>{showState(data);notice('');},'設定を確認中…');
   if(panel.open&&capabilities.wifi)scan();
 }
@@ -83,6 +89,10 @@ form.addEventListener('submit',event=>{
 kiosk.addEventListener('change',()=>{
   const enabled=kiosk.checked;
   run({action:'kiosk',enabled},data=>{kioskMode=data.kiosk;kiosk.checked=kioskMode;notice('表示モードの切替を受け付けました。');},'表示モードを変更中…').then(()=>{kiosk.checked=kioskMode;});
+});
+keyboard.addEventListener('change',()=>{
+  const layout=keyboard.value;
+  run({action:'keyboard',layout},data=>{showState(data);notice('キーボードを変更しました。');},'キーボードを変更中…').then(()=>{keyboard.value=keyboardMode;});
 });
 restart.addEventListener('click',()=>{confirmation.hidden=false;});
 element('restart-cancel').addEventListener('click',()=>{confirmation.hidden=true;});

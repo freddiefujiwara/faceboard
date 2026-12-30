@@ -4,7 +4,7 @@ import fs from 'node:fs';
 
 const unavailable={ok:true,capabilities:{wifi:false,kiosk:false,restart:false},network:null,kiosk:null};
 const error=(status,message)=>Object.assign(new Error(message),{status});
-const actions=new Set(['status','scan','connect','kiosk','restart']);
+const actions=new Set(['status','scan','connect','kiosk','restart','keyboard']);
 
 export function settingsInput(value) {
   if (!value || typeof value!=='object' || Array.isArray(value) || !actions.has(value.action)) throw error(400,'Invalid settings request');
@@ -18,6 +18,10 @@ export function settingsInput(value) {
   if(value.action==='kiosk'){
     if(typeof value.enabled!=='boolean')throw error(400,'Invalid display mode');
     return {action:value.action,enabled:value.enabled};
+  }
+  if(value.action==='keyboard'){
+    if(!['code','simple','none'].includes(value.layout))throw error(400,'Invalid keyboard layout');
+    return {action:value.action,layout:value.layout};
   }
   return {action:value.action};
 }

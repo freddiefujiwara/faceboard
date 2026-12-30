@@ -13,6 +13,8 @@ test('settings input validates and allowlists every field',()=>{
   assert.deepEqual(settingsInput({...valid,extra:'ignored'}),valid);
   assert.deepEqual(settingsInput({action:'kiosk',enabled:false,extra:'ignored'}),{action:'kiosk',enabled:false});
   assert.deepEqual(settingsInput({action:'status',password:'ignored'}),{action:'status'});
+  for(const layout of ['code','simple','none'])assert.deepEqual(settingsInput({action:'keyboard',layout,ignored:true}),{action:'keyboard',layout});
+  assert.throws(()=>settingsInput({action:'keyboard',layout:'shell'}),/Invalid/);
 });
 async function fixture(t,source){
   const dir=await mkdtemp(join(tmpdir(),'settings-'));t.after(()=>rm(dir,{recursive:true,force:true}));

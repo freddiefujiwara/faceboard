@@ -51,3 +51,8 @@
 
 /* Apply cursor policy to the whole local surface, including the settings dialog. */
 html[data-kiosk=true],html[data-kiosk=true] *{cursor:none!important}
+
+#keyboard-card[hidden]{display:none}
+#keyboard-layout{font:inherit;color:#38576a;background:#f4f7f8;border:1px solid #aebec8;border-radius:10px;padding:9px;max-width:52%}
+.keyboard-icon{position:relative}
+.keyboard-icon::after{content:"";position:absolute;inset:28% 15%;border:2px solid currentColor;border-radius:3px;background:repeating-linear-gradient(90deg,transparent 0 4px,currentColor 4px 5px)}

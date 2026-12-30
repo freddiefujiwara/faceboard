@@ -17,9 +17,9 @@ test('real browser: gear, Wi-Fi list, password, display mode and confirmation',a
   const x=JSON.parse(s);
   fs.appendFileSync(${JSON.stringify(log)},JSON.stringify({...x,password:x.password===undefined?undefined:x.password==='test-password'})+'\\n');
   if(x.action==='connect'&&x.password==='bad-password'){console.log('{"ok":false}');process.exit(0);}
-  const capabilities={wifi:true,kiosk:true,restart:true};
+  const capabilities={wifi:true,kiosk:true,restart:true,keyboard:true};
   const networks=[{ssid:'Shop Wi-Fi',bssid:'12:34:56:78:9a:bc',security:'psk',signal:90},{ssid:'Guest',bssid:'12:34:56:78:9a:bd',security:'open',signal:45},{ssid:'Enterprise',bssid:'12:34:56:78:9a:be',security:'unsupported',signal:50}];
-  console.log(JSON.stringify({ok:true,capabilities,network:x.action==='connect'?x.ssid:null,kiosk:x.action==='kiosk'?x.enabled:true,networks}));
+  console.log(JSON.stringify({ok:true,capabilities,network:x.action==='connect'?x.ssid:null,kiosk:x.action==='kiosk'?x.enabled:true,keyboard:x.action==='keyboard'?x.layout:'code',networks}));
   `,{mode:0o700});
   const app=createFaceboard({settingsCommand:helper});
   app.server.listen(0,'127.0.0.1');await once(app.server,'listening');t.after(()=>app.close());
@@ -50,6 +50,9 @@ test('real browser: gear, Wi-Fi list, password, display mode and confirmation',a
   assert.equal(await page.locator('#wifi-password').inputValue(),'');
   await page.getByRole('switch',{name:/キオスクモード/}).uncheck();
   await page.getByText('表示モードの切替を受け付けました。').waitFor();
+  await page.getByLabel(/画面キーボード/).selectOption('simple');
+  await page.getByText('キーボードを変更しました。').waitFor();
+  assert.equal(await page.locator('#keyboard-layout').inputValue(),'simple');
   await page.getByRole('button',{name:/アプリを再起動/}).click();
   await page.getByRole('button',{name:'キャンセル'}).click();
   assert.equal(await page.locator('#restart-confirm').isVisible(),false);
@@ -57,9 +60,10 @@ test('real browser: gear, Wi-Fi list, password, display mode and confirmation',a
   await page.getByRole('button',{name:'再起動',exact:true}).click();
   await page.locator('#settings-panel').waitFor({state:'hidden'});
   const requests=(await readFile(log,'utf8')).trim().split('\n').map(JSON.parse);
-  assert.deepEqual(requests.map(x=>x.action),['status','scan','connect','connect','kiosk','restart']);
+  assert.deepEqual(requests.map(x=>x.action),['status','scan','connect','connect','kiosk','keyboard','restart']);
   assert.deepEqual(requests[3],{action:'connect',ssid:'Shop Wi-Fi',bssid:'12:34:56:78:9a:bc',password:true});
   assert.deepEqual(requests[4],{action:'kiosk',enabled:false});
+  assert.deepEqual(requests[5],{action:'keyboard',layout:'simple'});
   assert.deepEqual(errors,[]);
   assert.deepEqual(external,[],'all requests remain local');
 });
@@ -72,6 +76,7 @@ test('real browser: missing device adapter is safe, narrow touch layout and back
   await page.getByText('この端末では利用できません').waitFor();
   assert.ok(await page.getByRole('button',{name:'再検索'}).isDisabled());
   assert.ok(await page.getByRole('switch').isDisabled());
+  assert.equal(await page.locator('#keyboard-card').isVisible(),false);
   assert.ok(await page.getByRole('button',{name:/アプリを再起動/}).isDisabled());
   assert.equal(await page.locator('#settings-panel').evaluate(e=>e.scrollWidth<=e.clientWidth),true);
   await page.getByRole('button',{name:'戻る'}).click();
