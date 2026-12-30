@@ -13,10 +13,10 @@ class Element{
   close(){this.open=false;this.fire('close');}
 }
 test('settings view exercises all actions, failures, cancellation and stale responses',async t=>{
-  const ids=['settings-panel','settings-open','settings-close','settings-status','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','return-home-toggle','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
+  const ids=['settings-panel','settings-open','settings-close','settings-status','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','return-home-toggle','updates-check','updates-groups','updates-user','updates-admin','updates-summary','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
   const els=Object.fromEntries(ids.map(id=>[id,new Element()]));
   const get=id=>els[id];
-  const yes={wifi:true,kiosk:true,restart:true,keyboard:true},no={wifi:false,kiosk:false,restart:false};
+  const yes={wifi:true,kiosk:true,restart:true,keyboard:true,updates:true},no={wifi:false,kiosk:false,restart:false};
   const network=(ssid,security,active=false)=>({ssid,security,active,bssid:'12:34:56:78:9a:bc',signal:50});
   const rows=[network('Connected','psk',true),network('Personal','psk'),network('Guest','open'),network('Enterprise','unsupported')];
   let handler;
@@ -36,6 +36,7 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   assert.equal(get('wifi-current').textContent,'この端末では利用できません');
   assert.equal(get('wifi-refresh').disabled,true);
   assert.equal(get('keyboard-card').hidden,true);
+  assert.equal(get('updates-check').disabled,true);
   get('settings-close').fire('click');
   assert.equal(get('settings-panel').open,false);
 
@@ -76,6 +77,13 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   get('keyboard-layout').value='none';handler=()=>({ok:false});get('keyboard-layout').fire('change');await flush();assert.equal(get('keyboard-layout').value,'simple');
   get('return-home-toggle').checked=true;handler=input=>{assert.deepEqual(input,{action:'returnHome',enabled:true});return success({ok:true,returnHome:true});};get('return-home-toggle').fire('change');await flush();assert.equal(get('return-home-toggle').checked,true);
   handler=()=>({ok:false});get('return-home-toggle').checked=false;get('return-home-toggle').fire('change');await flush();assert.equal(get('return-home-toggle').checked,true);
+  assert.equal(get('updates-check').disabled,false);
+  handler=input=>{assert.deepEqual(input,{action:'updates'});return success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[{name:'Node.js',source:'mise',current:'24.0.0',candidate:'24.1.0'}],admin:[{name:'OS',source:'OS',current:null,candidate:null}],aptCount:null}});};
+  get('updates-check').fire('click');await flush();
+  assert.equal(get('updates-user').children[0].children[0].textContent,'Node.js');
+  assert.equal(get('updates-admin').children[0].children[1].textContent,'— → ');
+  assert.match(get('updates-summary').textContent,/APT 未確認/);
+  handler=()=>success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[],admin:[],aptCount:0}});get('updates-check').fire('click');await flush();assert.match(get('updates-summary').textContent,/0件/);
   get('restart-app').fire('click');assert.equal(get('restart-confirm').hidden,false);
   get('restart-cancel').fire('click');assert.equal(get('restart-confirm').hidden,true);
   get('restart-app').fire('click');handler=()=>success({ok:true});get('restart-confirm-button').fire('click');await flush();assert.equal(get('settings-panel').open,false);

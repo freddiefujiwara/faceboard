@@ -143,3 +143,34 @@ test('real browser: return home toggle resets the board only after voice control
   await page.getByRole('button',{name:'マイク',exact:true}).waitFor();
   assert.equal(await page.locator('#screen').getAttribute('data-layout'),'content');
 });
+
+test('real browser: update inventory is on demand and separates permissions',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'faceboard-update-browser-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const helper=join(dir,'settings'),log=join(dir,'actions');
+  await writeFile(helper,`#!/usr/bin/env node
+  import fs from 'node:fs';
+  let s='';for await(const c of process.stdin)s+=c;
+  const x=JSON.parse(s);fs.appendFileSync(${JSON.stringify(log)},x.action+'\\n');
+  if(x.action==='updates')console.log(JSON.stringify({ok:true,updates:{checkedAt:'2026-12-30T06:00:00Z',user:[{name:'Node.js',source:'mise',current:'24.24.0',candidate:'24.25.0'}],admin:[{name:'Labwc',source:'APT cache',current:'0.9.3',candidate:null}],aptCount:2}}));
+  else console.log(JSON.stringify({ok:true,capabilities:{wifi:false,kiosk:false,restart:false,updates:true}}));
+  `,{mode:0o700});
+  const app=createFaceboard({settingsCommand:helper});app.server.listen(0,'127.0.0.1');await once(app.server,'listening');t.after(()=>app.close());
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});t.after(()=>browser.close());
+  for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
+    const page=await browser.newPage({viewport,hasTouch:true});
+    await page.goto('http://127.0.0.1:'+app.server.address().port);
+    await page.getByRole('button',{name:'設定',exact:true}).click();
+    await page.waitForFunction(()=>!document.querySelector('#updates-check').disabled);
+    assert.equal(await page.locator('#updates-user .version-row').count(),0);
+    await page.getByRole('button',{name:'確認',exact:true}).click();
+    const user=page.getByRole('region',{name:/ユーザー権限/});
+    const admin=page.getByRole('region',{name:/管理者権限/});
+    await user.getByText('Node.js').waitFor();
+    assert.match(await user.innerText(),/24.24.0[\s\S]*24.25.0/);
+    assert.match(await admin.innerText(),/Labwc[\s\S]*0.9.3 → —/);
+    assert.match(await page.locator('#updates-summary').innerText(),/2件/);
+    assert.equal(await page.locator('#settings-panel').evaluate(e=>e.scrollWidth<=e.clientWidth),true);
+    await page.close();
+  }
+  assert.deepEqual((await readFile(log,'utf8')).trim().split('\n'),['status','updates','status','updates']);
+});
