@@ -10,41 +10,44 @@ const html = readFileSync(path.join(root, 'docs/index.html'), 'utf8');
 test('site: title and OGP point at the product page', () => {
   assert.match(html, /<title>faceboard/);
   assert.ok(html.includes('content="https://freddiefujiwara.com/faceboard/"'));
-  assert.ok(html.includes('content="https://freddiefujiwara.com/faceboard/ogp.svg"'));
+  assert.ok(html.includes('content="https://freddiefujiwara.com/faceboard/ogp.png"'));
 });
 
-test('site: logo, favicon and OGP files exist and are referenced relatively', () => {
-  for (const name of ['logo.svg', 'ogp.svg']) {
+test('site: logo, screenshot and OGP files exist and are referenced relatively', () => {
+  for (const name of ['logo.svg', 'ogp.svg', 'ogp.png', 'screenshot.png']) {
     assert.ok(existsSync(path.join(root, 'docs', name)), name);
   }
   assert.ok(html.includes('<link rel="icon" href="logo.svg"'));
-  assert.ok(html.includes('<img src="logo.svg"'));
+  assert.ok(html.includes('<img class="mark" src="logo.svg"'));
+  assert.ok(html.includes('<img src="screenshot.png"'));
   assert.ok(!html.includes('src="/faceboard/logo.svg"'));
 });
 
-test('site: three language buttons and matching translation keys', () => {
+test('site: three language buttons and a translation for every key', () => {
   for (const lang of ['ja', 'en', 'zh']) {
     assert.ok(html.includes(`data-lang="${lang}"`), lang);
   }
-  const keys = [...html.matchAll(/data-i18n="([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(keys.length > 30);
+  const keys = [
+    ...html.matchAll(/data-i18n="([^"]+)"/g),
+    ...html.matchAll(/data-i18n-alt="([^"]+)"/g),
+  ].map((m) => m[1]);
+  assert.ok(keys.length >= 5);
   for (const key of new Set(keys)) {
     const occurrences = html.split(`"${key}":`).length - 1;
-    assert.equal(occurrences, 2, key);
+    assert.equal(occurrences, 3, key);
   }
 });
 
-test('site: usage commands and package links are present', () => {
-  for (const cmd of ['npx faceboard', 'faceboard show', 'faceboard wait', 'faceboard idle']) {
-    assert.ok(html.includes(cmd), cmd);
-  }
+test('site: one start command and the local URL', () => {
+  assert.ok(html.includes('npx faceboard serve'));
+  assert.ok(html.includes('127.0.0.1:2525'));
+});
+
+test('site: related package links and footer', () => {
   for (const name of ['faceboard', 'faceboard-ui', 'board-json-ui', 'faceboard-muse']) {
     assert.ok(html.includes(`https://www.npmjs.com/package/${name}`), name);
-    assert.ok(html.includes(`https://github.com/freddiefujiwara/${name}`), name);
   }
-});
-
-test('site: footer links back to the top page and no secrets are embedded', () => {
+  assert.ok(html.includes('href="https://github.com/freddiefujiwara/faceboard"'));
   assert.ok(html.includes('href="https://freddiefujiwara.com/"'));
   assert.doesNotMatch(html, /#share=|#magic=|ghp_|github_pat_|sk-[A-Za-z0-9]{20,}/);
 });

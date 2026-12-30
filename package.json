@@ -1,7 +1,7 @@
 {
   "name": "faceboard",
   "version": "1.0.10",
-  "description": "Local, real-time display and interaction surface for assistants",
+  "description": "A display with a face where an AI presents its own boards",
   "type": "module",
   "bin": {
     "faceboard": "./bin/faceboard.js"

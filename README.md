@@ -1,6 +1,8 @@
 # faceboard
 
-A local display surface for an assistant. No external server, cloud storage or
+A display with a face where your AI presents. Your assistant pushes its own
+boards to the screen (weather, schedules, maps) and explains them with a
+face, large captions and buttons. No external server, cloud storage or
 authentication service. It uses `board-json` to draw boards. It loads the
 initial face boards from `faceboard-ui`. Node.js 24+.
 
