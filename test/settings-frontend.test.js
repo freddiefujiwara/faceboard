@@ -13,14 +13,17 @@ class Element{
   close(){this.open=false;this.fire('close');}
 }
 test('settings view exercises all actions, failures, cancellation and stale responses',async t=>{
-  const ids=['settings-panel','settings-open','settings-close','settings-status','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','return-home-toggle','updates-check','updates-groups','updates-user','updates-admin','updates-summary','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
+  const ids=['settings-panel','settings-open','settings-close','settings-status','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','return-home-toggle','updates-check','updates-apply','updates-groups','updates-user','updates-admin','updates-summary','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
   const els=Object.fromEntries(ids.map(id=>[id,new Element()]));
   const get=id=>els[id];
   const yes={wifi:true,kiosk:true,restart:true,keyboard:true,updates:true},no={wifi:false,kiosk:false,restart:false};
   const network=(ssid,security,active=false)=>({ssid,security,active,bssid:'12:34:56:78:9a:bc',signal:50});
   const rows=[network('Connected','psk',true),network('Personal','psk'),network('Guest','open'),network('Enterprise','unsupported')];
   let handler;
-  const original={document:globalThis.document,fetch:globalThis.fetch};
+  const original={document:globalThis.document,fetch:globalThis.fetch,setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout};
+  let timer;
+  globalThis.setTimeout=fn=>{timer=fn;return 1;};
+  globalThis.clearTimeout=()=>{timer=null;};
   globalThis.document={getElementById:get,createElement:()=>new Element()};
   globalThis.fetch=async(url,options)=>{
     assert.equal(url,'/settings');
@@ -80,6 +83,7 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   assert.equal(get('updates-check').disabled,false);
   handler=input=>{assert.deepEqual(input,{action:'updates'});return success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[{name:'Node.js',source:'mise',current:'24.0.0',candidate:'24.1.0'},{name:'Python',source:'mise',current:'3.14.11',candidate:'3.14.11'}],admin:[{name:'OS',source:'OS',current:null,candidate:null}],aptCount:null}});};
   get('updates-check').fire('click');await flush();
+  assert.equal(get('updates-apply').hidden,true);
   assert.equal(get('updates-user').children[0].children[0].textContent,'Node.js');
   assert.equal(get('updates-admin').children[0].children[1].textContent,'— → ');
   assert.equal(get('updates-admin').children[0].children[1].children[0].textContent,'未確認');
@@ -88,6 +92,22 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   assert.match(get('updates-summary').textContent,/APT 未確認/);
   handler=()=>success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[],admin:[],aptCount:0}});get('updates-check').fire('click');await flush();assert.match(get('updates-summary').textContent,/APT 更新なし/);
   handler=()=>success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[],admin:[],aptCount:2}});get('updates-check').fire('click');await flush();assert.match(get('updates-summary').textContent,/APT 2件/);
+  handler=()=>success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[{name:'faceboard',source:'npm',current:'1.0.10',candidate:'1.0.11'},{name:'unknown',current:null,candidate:null},{name:'unchanged',current:'1.0.0',candidate:'1.0.0'}],admin:[],aptCount:0,updateable:['faceboard','unknown','unchanged']}});
+  get('updates-check').fire('click');await flush();assert.equal(get('updates-apply').hidden,false);assert.equal(get('updates-apply').disabled,false);
+  handler=input=>{assert.deepEqual(input,{action:'applyUpdates',versions:{faceboard:'1.0.11'}});return success({ok:true,updateStatus:'running'});};
+  get('updates-apply').fire('click');await flush();assert.equal(get('updates-apply').hidden,true);assert.equal(get('updates-check').disabled,true);
+  handler=input=>{assert.deepEqual(input,{action:'updateStatus'});return {ok:false};};await timer();
+  handler=()=>success({updateStatus:'running'});await timer();
+  handler=()=>success({updateStatus:'complete'});await timer();assert.equal(get('updates-summary').textContent,'更新完了');
+  get('settings-close').fire('click');handler=()=>success(result(yes,{updateStatus:'running'}));get('settings-open').fire('click');await flush();await flush();
+  handler=()=>success({updateStatus:'failed'});await timer();assert.equal(get('settings-status').dataset.error,'true');
+  get('settings-close').fire('click');handler=()=>success(result(yes,{updateStatus:'failed'}));get('settings-open').fire('click');await flush();await flush();
+  assert.equal(get('updates-summary').textContent,'更新できませんでした');
+  get('settings-close').fire('click');handler=()=>success(result(yes,{updateStatus:'running'}));get('settings-open').fire('click');await flush();await flush();
+  const staleTimer=timer;get('settings-close').fire('click');await staleTimer();handler=()=>success(result(yes,{updateStatus:'running'}));get('settings-open').fire('click');await flush();await flush();
+  let pollFinish;handler=()=>new Promise(resolve=>pollFinish=resolve);const pendingPoll=timer();get('settings-close').fire('click');pollFinish(success({updateStatus:'complete'}));await pendingPoll;
+  handler=()=>success(result(yes,{updateStatus:'complete'}));get('settings-open').fire('click');await flush();await flush();
+  assert.equal(get('updates-summary').textContent,'更新完了');assert.equal(get('updates-check').disabled,false);
   get('restart-app').fire('click');assert.equal(get('restart-confirm').hidden,false);
   get('restart-cancel').fire('click');assert.equal(get('restart-confirm').hidden,true);
   get('restart-app').fire('click');handler=()=>success({ok:true});get('restart-confirm-button').fire('click');await flush();assert.equal(get('settings-panel').open,false);

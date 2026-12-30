@@ -167,7 +167,9 @@ test('real browser: update inventory is on demand and separates permissions',asy
   import fs from 'node:fs';
   let s='';for await(const c of process.stdin)s+=c;
   const x=JSON.parse(s);fs.appendFileSync(${JSON.stringify(log)},x.action+'\\n');
-  if(x.action==='updates')console.log(JSON.stringify({ok:true,updates:{checkedAt:'2026-12-30T06:00:00Z',user:[{name:'Node.js',source:'mise',current:'24.24.0',candidate:'24.25.0'},{name:'Python',source:'mise',current:'3.14.11',candidate:'3.14.11'}],admin:[{name:'Labwc',source:'APT cache',current:'0.9.3',candidate:null}],aptCount:2}}));
+  if(x.action==='applyUpdates'){if(JSON.stringify(x.versions)!==JSON.stringify({faceboard:'1.0.11'}))process.exit(1);console.log(JSON.stringify({ok:true,updateStatus:'running'}));}
+  else if(x.action==='updateStatus')console.log(JSON.stringify({ok:true,updateStatus:'complete'}));
+  else if(x.action==='updates')console.log(JSON.stringify({ok:true,updates:{checkedAt:'2026-12-30T06:00:00Z',user:[{name:'faceboard',source:'npm',current:'1.0.10',candidate:'1.0.11'},{name:'Node.js',source:'mise',current:'24.24.0',candidate:'24.25.0'},{name:'Python',source:'mise',current:'3.14.11',candidate:'3.14.11'}],admin:[{name:'Labwc',source:'APT cache',current:'0.9.3',candidate:null}],aptCount:2,updateable:['faceboard']}}));
   else console.log(JSON.stringify({ok:true,capabilities:{wifi:false,kiosk:false,restart:false,updates:true}}));
   `,{mode:0o700});
   const app=createFaceboard({settingsCommand:helper});app.server.listen(0,'127.0.0.1');await once(app.server,'listening');t.after(()=>app.close());
@@ -187,7 +189,10 @@ test('real browser: update inventory is on demand and separates permissions',asy
     assert.match(await admin.innerText(),/Labwc[\s\S]*0.9.3 → 未確認/);
     assert.match(await page.locator('#updates-summary').innerText(),/2件/);
     assert.equal(await page.locator('#settings-panel').evaluate(e=>e.scrollWidth<=e.clientWidth),true);
+    await page.getByRole('button',{name:'更新',exact:true}).click();
+    await page.getByText('更新完了',{exact:true}).first().waitFor();
+    assert.equal(await page.locator('#updates-apply').isVisible(),false);
     await page.close();
   }
-  assert.deepEqual((await readFile(log,'utf8')).trim().split('\n'),['status','updates','status','updates']);
+  assert.deepEqual((await readFile(log,'utf8')).trim().split('\n'),['status','updates','applyUpdates','updateStatus','status','updates','applyUpdates','updateStatus']);
 });
