@@ -60,7 +60,7 @@ function clearUpdateDetails(){
   updatesUser.replaceChildren();updatesAdmin.replaceChildren();updatesMeta.textContent='';
 }
 function setDisabled(){
-  open.disabled=busy;
+  open.disabled=false; // The gear must stay pressable while a scan is busy.
   refresh.disabled=busy||!capabilities.wifi;
   wifiChange.disabled=busy||!capabilities.wifi;
   kiosk.disabled=busy||!capabilities.kiosk;
