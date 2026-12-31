@@ -119,3 +119,32 @@ html[data-kiosk=true],html[data-kiosk=true] *{cursor:none!important}
 #settings-status:empty{display:none}
 @media(max-width:750px){.settings-grid{grid-template-columns:1fr;gap:12px}.settings-shell{gap:12px}.settings-card{padding:14px}.settings-header>div{gap:12px}.settings-brand{width:100px}.settings-header h1{font-size:22px}.settings-card-head{gap:8px}.updates-head{flex-wrap:wrap}.updates-head>.updates-actions{margin-left:auto}}
 @media(max-width:360px){.settings-header>div{gap:8px}.settings-brand{width:88px}.level-row{gap:5px}.settings-card-head>div{min-width:0}}
+
+/* Dark theme for the settings surface. */
+html[data-theme=dark] #settings-panel{color:#F2F4F5;background:#101214}
+html[data-theme=dark] #settings-panel::backdrop{background:#101214}
+html[data-theme=dark] .settings-brand{filter:invert(1)}
+html[data-theme=dark] .settings-lead,html[data-theme=dark] .group-title,html[data-theme=dark] .settings-card-head p,html[data-theme=dark] .settings-row small,html[data-theme=dark] .settings-note,html[data-theme=dark] .updates-groups h3 small{color:#AEB9C0}
+html[data-theme=dark] #settings-panel button{border-color:#3A4148;background:#23282E;color:#F2F4F5}
+html[data-theme=dark] #settings-panel button:hover:not(:disabled){background:#2E343A}
+html[data-theme=dark] #settings-panel .primary-action{background:#F2F4F5;color:#101214;border-color:#F2F4F5}
+html[data-theme=dark] #settings-panel .primary-action:hover:not(:disabled){background:#D7DEE3}
+html[data-theme=dark] .settings-card{border-color:#2E343A;background:#1A1D20}
+html[data-theme=dark] .setting-icon{background:#2E343A;color:#F2F4F5}
+html[data-theme=dark] .settings-row,html[data-theme=dark] .level-row,html[data-theme=dark] .wifi-section,html[data-theme=dark] .maintenance-card .updates-head,html[data-theme=dark] .version-row{border-top-color:#2E343A}
+html[data-theme=dark] .settings-row input[role=switch]{background:#3A4148}
+html[data-theme=dark] .settings-row input[role=switch]:checked{background:#F2F4F5}
+html[data-theme=dark] .settings-row input[role=switch]:checked::after{background:#101214}
+html[data-theme=dark] #settings-panel .network-entry{background:#23282E}
+html[data-theme=dark] .network-entry small{color:#C9D1D6}
+html[data-theme=dark] #wifi-form{border-top-color:#2E343A}
+html[data-theme=dark] #wifi-password{border-color:#59636B;background:#101214;color:#F2F4F5}
+html[data-theme=dark] #settings-status,html[data-theme=dark] #wifi-status{color:#C9D1D6}
+html[data-theme=dark] #settings-status[data-error=true],html[data-theme=dark] #wifi-status[data-error=true],html[data-theme=dark] #updates-summary[data-error=true]{color:#FF9D9D}
+html[data-theme=dark] #settings-panel :focus-visible{outline-color:#F2F4F5}
+html[data-theme=dark] #keyboard-layout,html[data-theme=dark] #theme-select{color:#F2F4F5;background:#23282E;border-color:#59636B}
+html[data-theme=dark] #theme-select{font:inherit;border:1px solid #59636B;border-radius:10px;padding:9px;max-width:52%}
+html[data-theme=dark] .version-row [data-candidate]{color:#F2F4F5}
+html[data-theme=dark] #updates-details summary{color:#C9D1D6}
+html[data-theme=dark] .level-row input{accent-color:#F2F4F5}
+#theme-select{font:inherit;color:#38576a;background:#f4f7f8;border:1px solid #aebec8;border-radius:10px;padding:9px;max-width:52%}

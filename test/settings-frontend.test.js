@@ -14,7 +14,7 @@ class Element{
   close(){this.open=false;this.fire('close');}
 }
 test('settings view exercises all actions, failures, cancellation and stale responses',async t=>{
-  const ids=['levels-card','volume-row','volume-level','volume-value','brightness-row','brightness-level','brightness-value','settings-panel','settings-open','settings-close','settings-status','wifi-status','wifi-change','wifi-options','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','return-home-toggle','updates-check','updates-apply','updates-groups','updates-details','updates-meta','updates-user','updates-admin','updates-summary','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
+  const ids=['levels-card','volume-row','volume-level','volume-value','brightness-row','brightness-level','brightness-value','settings-panel','settings-open','settings-close','settings-status','wifi-status','wifi-change','wifi-options','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','return-home-toggle','theme-select','updates-check','updates-apply','updates-groups','updates-details','updates-meta','updates-user','updates-admin','updates-summary','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
   const els=Object.fromEntries(ids.map(id=>[id,new Element()]));
   const get=id=>els[id];
   const yes={wifi:true,kiosk:true,restart:true,keyboard:true,updates:true,volume:true,brightness:true},no={wifi:false,kiosk:false,restart:false};
@@ -25,7 +25,7 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   let timer;
   globalThis.setTimeout=fn=>{timer=fn;return 1;};
   globalThis.clearTimeout=()=>{timer=null;};
-  globalThis.document={getElementById:get,createElement:()=>new Element()};
+  let themeEvents=0;globalThis.document={getElementById:get,createElement:()=>new Element(),documentElement:{dataset:{}},dispatchEvent:event=>{assert.equal(event.type,'faceboard-theme');themeEvents++;}};
   globalThis.fetch=async(url,options)=>{
     assert.equal(url,'/settings');
     assert.equal(options.headers['X-Faceboard'],'1');
@@ -107,6 +107,13 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   get('keyboard-layout').value='none';handler=()=>({ok:false});get('keyboard-layout').fire('change');await flush();assert.equal(get('keyboard-layout').value,'simple');
   get('return-home-toggle').checked=true;handler=input=>{assert.deepEqual(input,{action:'returnHome',enabled:true});return success({ok:true,returnHome:true});};get('return-home-toggle').fire('change');await flush();assert.equal(get('return-home-toggle').checked,true);
   handler=()=>({ok:false});get('return-home-toggle').checked=false;get('return-home-toggle').fire('change');await flush();assert.equal(get('return-home-toggle').checked,true);
+  assert.equal(get('theme-select').value,'light');assert.equal(document.documentElement.dataset.theme,'light');
+  get('theme-select').value='dark';handler=input=>{assert.deepEqual(input,{action:'theme',theme:'dark'});return success({ok:true,theme:'dark'});};get('theme-select').fire('change');await flush();
+  assert.equal(get('theme-select').value,'dark');assert.equal(document.documentElement.dataset.theme,'dark');
+  get('theme-select').value='light';handler=()=>({ok:false});get('theme-select').fire('change');await flush();
+  assert.equal(get('theme-select').value,'dark','failed save reverts the select');
+  assert.equal(document.documentElement.dataset.theme,'dark','failed save reverts the theme');
+  assert.equal(themeEvents,4,'theme change repaints the board behind the dialog');
   assert.equal(get('updates-check').disabled,false);
   handler=input=>{assert.deepEqual(input,{action:'updates'});return success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[{name:'Node.js',source:'mise',current:'24.0.0',candidate:'24.1.0'},{name:'Python',source:'mise',current:'3.14.11',candidate:'3.14.11'}],admin:[{name:'OS',source:'OS',current:null,candidate:null}],aptCount:null}});};
   get('updates-check').fire('click');await flush();
@@ -133,8 +140,9 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   get('settings-close').fire('click');handler=()=>success(result(yes,{updateStatus:'running'}));get('settings-open').fire('click');await flush();await flush();
   const staleTimer=timer;get('settings-close').fire('click');await staleTimer();handler=()=>success(result(yes,{updateStatus:'running'}));get('settings-open').fire('click');await flush();await flush();
   let pollFinish;handler=()=>new Promise(resolve=>pollFinish=resolve);const pendingPoll=timer();get('settings-close').fire('click');pollFinish(success({updateStatus:'complete'}));await pendingPoll;
-  handler=()=>success(result(yes,{updateStatus:'complete'}));get('settings-open').fire('click');await flush();await flush();
+  handler=()=>success(result(yes,{updateStatus:'complete',theme:'dark'}));get('settings-open').fire('click');await flush();await flush();
   assert.equal(get('updates-summary').textContent,'更新完了');assert.equal(get('updates-check').disabled,false);
+  assert.equal(get('theme-select').value,'dark');assert.equal(document.documentElement.dataset.theme,'dark');
   get('restart-app').fire('click');assert.equal(get('restart-confirm').hidden,false);
   get('restart-cancel').fire('click');assert.equal(get('restart-confirm').hidden,true);
   get('restart-app').fire('click');handler=()=>success({ok:true});get('restart-confirm-button').fire('click');await flush();assert.equal(get('settings-panel').open,false);

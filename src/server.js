@@ -40,10 +40,12 @@ function load(stateFile) {
   if (!stateFile || !fs.existsSync(stateFile)) return idleScreen();
   return normalizeScreen(JSON.parse(fs.readFileSync(stateFile, 'utf8')));
 }
-function readReturnHome(filename) {
-  if (!filename) return false;
-  try { return JSON.parse(fs.readFileSync(filename,'utf8'))?.returnHome===true; }
-  catch { return false; }
+function readPreferences(filename) {
+  if (!filename) return {returnHome:false,theme:'light'};
+  try {
+    const value=JSON.parse(fs.readFileSync(filename,'utf8'));
+    return {returnHome:value?.returnHome===true,theme:value?.theme==='dark'?'dark':'light'};
+  } catch { return {returnHome:false,theme:'light'}; }
 }
 function save(stateFile, screen) {
   if (!stateFile) return;
@@ -60,7 +62,8 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
   // Keep this preference separate from the displayed board. A missing or
   // invalid settings file retains the previous (keep content) behavior.
   const preferenceFile=stateFile ? stateFile+'.preferences.json' : null;
-  let returnHome=readReturnHome(preferenceFile);
+  let {returnHome,theme}=readPreferences(preferenceFile);
+  const savePreferences=()=>save(preferenceFile,{returnHome,theme});
   const instanceId = randomUUID();
   let screen = load(stateFile);
   let revision = randomUUID();
@@ -149,8 +152,9 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
         if (assets.has(route)) {
           const [file,type] = assets.get(route);
           const bytes=fs.readFileSync(file);
-          if(route==='/'&&readKioskMode(displayModeFile,kiosk)){
-            const page=bytes.toString('utf8').replace('<html lang="ja">','<html lang="ja" data-kiosk="true">');
+          if(route==='/'){
+            const kioskAttr=readKioskMode(displayModeFile,kiosk)?' data-kiosk="true"':'';
+            const page=bytes.toString('utf8').replace('<html lang="ja">','<html lang="ja" data-theme="'+theme+'"'+kioskAttr+'>');
             res.writeHead(200,{...headers,'Content-Type':type});return res.end(page);
           }
           res.writeHead(200,{...headers,'Content-Type':type}); return res.end(bytes);
@@ -184,11 +188,17 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
         const input=await body(req,4096);
         if(input?.action==='returnHome'){
           if(typeof input.enabled!=='boolean')throw httpError(400,'Invalid return home setting');
-          save(preferenceFile,{returnHome:input.enabled});
           returnHome=input.enabled;
+          savePreferences();
           return json(res,200,{ok:true,returnHome});
         }
-        return json(res,200,{...await settings(input),returnHome});
+        if(input?.action==='theme'){
+          if(!['light','dark'].includes(input.theme))throw httpError(400,'Invalid theme setting');
+          theme=input.theme;
+          savePreferences();
+          return json(res,200,{ok:true,theme});
+        }
+        return json(res,200,{...await settings(input),returnHome,theme});
       }
       if (req.method === 'POST' && ['/screen','/status','/press','/overlay','/overlay/press','/notice'].includes(route)) {
         if (req.headers['x-faceboard'] !== '1') throw httpError(403,'Missing faceboard header');

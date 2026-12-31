@@ -45,3 +45,15 @@ button:focus-visible{outline:4px solid #111;outline-offset:3px}
 #connection{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
 @media(forced-colors:active){button{border:2px solid ButtonText}button:focus-visible{outline-color:Highlight}}
+
+/* Dark theme: neutral near-black, near-white text, strong contrast. */
+html[data-theme=dark]{color-scheme:dark;background:#101214;color:#F2F4F5}
+html[data-theme=dark] #board{background:#101214}
+html[data-theme=dark] #caption{color:#F2F4F5}
+html[data-theme=dark] #caption:not(:empty){background:rgb(26 29 32/.97);box-shadow:0 .2rem 1rem #0008}
+html[data-theme=dark] #caption[data-live=true]{color:#F8FAFA}
+html[data-theme=dark] #caption[data-live=true]:not(:empty){background:#3A4148}
+html[data-theme=dark] button{background:#23282E;color:#F2F4F5;border-color:#8A959D}
+html[data-theme=dark] button:focus-visible{outline-color:#F2F4F5}
+html[data-theme=dark] #persistent-controls button[data-icon=microphone],html[data-theme=dark] #persistent-controls button[data-icon=close]{background:#3A4148;color:#F8FAFA;border-color:#8A959D}
+html[data-theme=dark] #settings-open{background:#3A4148;color:#F8FAFA;border-color:#59636B;box-shadow:0 4px 12px #0008}

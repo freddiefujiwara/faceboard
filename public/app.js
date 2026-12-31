@@ -15,6 +15,15 @@ let miniGeneration=0,miniFrame=0,repaintMini=()=>{};
 const preparedInitial=new Map();
 const reducedMotion=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
 const INITIAL_STYLE={background:'#E4EBEF',rectRadius:0,fontFamily:'system-ui, sans-serif',fontWeight:600};
+// Dark theme: neutral near-black surfaces with near-white text. The face
+// itself stays light for contrast; the dark wordmark image is omitted.
+const DARK_COLORS={background:'#101214',surface:'#1A1D20',halo:'#2A3138',shadow:'#23282E',headline:'#F2F4F5',hint:'#C9D1D6','volume-label':'#D7DEE3','mic-label':'#D7DEE3','sleep-zzz':'#AEB9C0'};
+const darkBoards=new WeakMap();
+function darkBoard(board){
+  if(!darkBoards.has(board))darkBoards.set(board,{...board,objects:board.objects.filter(object=>object.id!=='brand').map(object=>DARK_COLORS[object.id]?{...object,color:DARK_COLORS[object.id]}:object)});
+  return darkBoards.get(board);
+}
+const isDark=()=>document.documentElement.dataset.theme==='dark';
 // Match the pre-integration user-board drawing: square rects, 3px lines,
 // regular system-ui text at 1.25 line height on white.
 const USER_STYLE={background:'#ffffff',rectRadius:0,lineWidth:3,fontFamily:'system-ui, sans-serif',fontWeight:400,lineHeight:1.25};
@@ -56,10 +65,11 @@ async function drawInitial(state){
   const selected=online&&state==='speaking'&&isListeningCall(overlay)?listeningBoard:initialBoardForState(state,online);
   const board=online&&state!=='speaking'&&!hasVoiceControl()?presentationBoard:
     online||state!=='idle'?selected:{...selected,objects:selected.objects.filter(object=>FACE_ONLY_IDS.has(object.id))};
-  if(!preparedInitial.has(board))preparedInitial.set(board,await prepareBoard(board));
+  const themed=isDark()?darkBoard(board):board;
+  if(!preparedInitial.has(themed))preparedInitial.set(themed,await prepareBoard(themed));
   if(generation!==paintGeneration)return;
-  const scene=preparedInitial.get(board);
-  paintScene(scene,INITIAL_STYLE,scene.board.objects.some(item=>item.animation),generation);
+  const scene=preparedInitial.get(themed);
+  paintScene(scene,isDark()?{...INITIAL_STYLE,background:'#101214'}:INITIAL_STYLE,scene.board.objects.some(item=>item.animation),generation);
 }
 async function draw(board){
   const generation=++paintGeneration;
@@ -203,6 +213,7 @@ async function press(buttonId,screenId,revision){
   finally{inFlight=false;disableButtons();}
 }
 // Draw the initial board before connecting to the server.
+document.addEventListener('faceboard-theme',()=>{if(current&&!current.screen.board)drawInitial(currentFaceState);});
 drawInitial('idle');
 renderCaption();
 globalThis.addEventListener('resize',()=>{repaint();repaintMini();});

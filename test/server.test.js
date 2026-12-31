@@ -406,6 +406,11 @@ test('return home is opt-in and follows a completed voice call, not ordinary idl
   const first=await setup(t,stateFile);
   const {post,get}=first;
   assert.equal((await(await post('/settings',{action:'status'})).json()).returnHome,false);
+  assert.equal((await(await post('/settings',{action:'status'})).json()).theme,'light');
+  assert.match(await(await get('/')).text(),/data-theme="light"/);
+  assert.equal((await post('/settings',{action:'theme',theme:'sepia'})).status,400);
+  assert.deepEqual(await(await post('/settings',{action:'theme',theme:'dark'})).json(),{ok:true,theme:'dark'});
+  assert.match(await(await get('/')).text(),/data-theme="dark"/);
   assert.equal((await post('/settings',{action:'returnHome',enabled:'true'})).status,400);
   assert.equal((await post('/settings',{action:'returnHome',enabled:true},{'X-Faceboard':'0'})).status,403);
   assert.equal((await post('/settings',{action:'returnHome',enabled:true},{Origin:'https://example.com'})).status,403);
@@ -427,10 +432,14 @@ test('return home is opt-in and follows a completed voice call, not ordinary idl
   assert.deepEqual(idle.screen.buttons,[]);assert.equal(idle.screen.face.state,'idle');
   assert.deepEqual((await(await get('/overlay')).json()).buttons,[other,mic]);
   assert.equal(JSON.parse(await readFile(stateFile,'utf8')).board,null);
-  assert.equal(JSON.parse(await readFile(stateFile+'.preferences.json','utf8')).returnHome,true);
+  assert.deepEqual(JSON.parse(await readFile(stateFile+'.preferences.json','utf8')),{returnHome:true,theme:'dark'});
   await first.app.close();
   const second=await setup(t,stateFile);
   assert.equal((await(await second.post('/settings',{action:'status'})).json()).returnHome,true);
+  assert.equal((await(await second.post('/settings',{action:'status'})).json()).theme,'dark','theme survives restart');
+  assert.match(await(await second.get('/')).text(),/data-theme="dark"/);
+  assert.deepEqual(await(await second.post('/settings',{action:'theme',theme:'light'})).json(),{ok:true,theme:'light'});
+  assert.equal(JSON.parse(await readFile(stateFile+'.preferences.json','utf8')).returnHome,true,'theme save keeps returnHome');
   assert.equal((await(await second.get('/state')).json()).screen.board,null);
   await second.post('/settings',{action:'returnHome',enabled:false});
   await second.app.close();
@@ -441,6 +450,7 @@ test('return home is opt-in and follows a completed voice call, not ordinary idl
     await writeFile(stateFile+'.preferences.json',value);
     const next=await setup(t,stateFile);
     assert.equal((await(await next.post('/settings',{action:'status'})).json()).returnHome,false);
+    assert.equal((await(await next.post('/settings',{action:'status'})).json()).theme,'light');
     await next.app.close();
   }
 });

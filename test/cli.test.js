@@ -98,7 +98,7 @@ test('actual serve CLI enables an explicit settings adapter',async t=>{
   const {p,result}=launch(['serve','--port',String(port),'--state-file',join(dir,'state'),'--settings-command',command,'--display-mode-file',mode]);
   t.after(()=>p.kill());await once(p.stdout,'data');
   const response=await fetch('http://127.0.0.1:'+port+'/settings',{method:'POST',headers:{'X-Faceboard':'1','Content-Type':'application/json'},body:'{"action":"status"}'});
-  assert.deepEqual(await response.json(),{ok:true,action:'status',returnHome:false});
+  assert.deepEqual(await response.json(),{ok:true,action:'status',returnHome:false,theme:'light'});
   assert.match(await (await fetch('http://127.0.0.1:'+port)).text(),/data-kiosk="true"/);
   await writeFile(mode,'{"kiosk":false}');
   assert.doesNotMatch(await (await fetch('http://127.0.0.1:'+port)).text(),/data-kiosk="true"/);
