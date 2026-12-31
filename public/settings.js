@@ -16,7 +16,7 @@ const selectedLabel=element('wifi-selected');
 const connect=element('wifi-connect');
 const kiosk=element('kiosk-toggle');
 const returnHome=element('return-home-toggle');
-const themeSelect=element('theme-select');
+const themeToggle=element('theme-toggle');
 const hint=element('kiosk-hint');
 const keyboardCard=element('keyboard-card');
 const keyboard=element('keyboard-layout');
@@ -66,7 +66,7 @@ function setDisabled(){
   wifiChange.disabled=busy||!capabilities.wifi;
   kiosk.disabled=busy||!capabilities.kiosk;
   returnHome.disabled=busy||!settingsReady;
-  themeSelect.disabled=busy||!settingsReady;
+  themeToggle.disabled=busy||!settingsReady;
   restart.disabled=busy||!capabilities.restart;
   updatesCheck.disabled=busy||updateRunning||!capabilities.updates;
   updatesApply.disabled=busy||updateRunning||!Object.keys(updatePlan).length;
@@ -148,7 +148,7 @@ function showState(data){
   if(!capabilities.updates){updatesNotice('未対応');clearUpdateDetails();}
   else if(!updatesUser.children.length&&!data.updateStatus)updatesNotice('未確認');
   settingsReady=true;returnHomeMode=data.returnHome===true;returnHome.checked=returnHomeMode;
-  themeMode=data.theme==='dark'?'dark':'light';themeSelect.value=themeMode;document.documentElement.dataset.theme=themeMode;
+  const nextTheme=data.theme==='dark'?'dark':'light';const themeChanged=nextTheme!==themeMode;themeMode=nextTheme;themeToggle.checked=themeMode==='dark';document.documentElement.dataset.theme=themeMode;if(themeChanged)document.dispatchEvent(new Event('faceboard-theme'));
   current.textContent=capabilities.wifi?(data.network||'未接続'):'この端末では利用できません';
   kioskMode=data.kiosk===true;kiosk.checked=kioskMode;
   keyboardCard.hidden=!capabilities.keyboard;
@@ -207,11 +207,11 @@ returnHome.addEventListener('change',()=>{
   const enabled=returnHome.checked;
   run({action:'returnHome',enabled},data=>{returnHomeMode=data.returnHome;notice('ホームの表示設定を保存しました。');},'設定を保存中…').then(()=>{returnHome.checked=returnHomeMode;});
 });
-themeSelect.addEventListener('change',()=>{
-  const theme=themeSelect.value;
+themeToggle.addEventListener('change',()=>{
+  const theme=themeToggle.checked?'dark':'light';
   document.documentElement.dataset.theme=theme;
   document.dispatchEvent(new Event('faceboard-theme'));
-  run({action:'theme',theme},data=>{themeMode=data.theme;notice('テーマを保存しました。');},'設定を保存中…').then(()=>{themeSelect.value=themeMode;document.documentElement.dataset.theme=themeMode;document.dispatchEvent(new Event('faceboard-theme'));});
+  run({action:'theme',theme},data=>{themeMode=data.theme;notice(data.osTheme?'OSテーマを変更しました。faceboardも合わせました。':'テーマを保存しました。');},'設定を保存中…').then(()=>{themeToggle.checked=themeMode==='dark';document.documentElement.dataset.theme=themeMode;document.dispatchEvent(new Event('faceboard-theme'));});
 });
 keyboard.addEventListener('change',()=>{
   const layout=keyboard.value;

@@ -195,7 +195,7 @@ In Settings, turn on **通話終了時にホームへ戻る** to show the waitin
 
 ### Theme
 
-In Settings, select **テーマ → ダーク** for a neutral near-black display with near-white text, or **ライト** (the default) for the usual light display. The choice is saved beside the screen state and applies after a restart. Boards sent to the display keep their own colors.
+In Settings, select **OSテーマ → ダーク** for a neutral near-black display with near-white text, or **ライト** for the usual light display. When the device settings adapter supports it, this changes the operating system theme (on Ubuntu, the GNOME color scheme and GTK theme) and Faceboard follows the OS theme; the saved choice beside the screen state is only a first-paint cache and the fallback for standalone displays. Boards sent to the display keep their own colors.
 
 ### Update inventory
 

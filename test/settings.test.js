@@ -15,6 +15,8 @@ test('settings input validates and allowlists every field',()=>{
   assert.deepEqual(settingsInput({action:'status',password:'ignored'}),{action:'status'});
   for(const layout of ['code','simple','none'])assert.deepEqual(settingsInput({action:'keyboard',layout,ignored:true}),{action:'keyboard',layout});
   assert.throws(()=>settingsInput({action:'keyboard',layout:'shell'}),/Invalid/);
+  for(const theme of ['light','dark'])assert.deepEqual(settingsInput({action:'osTheme',theme,ignored:true}),{action:'osTheme',theme});
+  assert.throws(()=>settingsInput({action:'osTheme',theme:'sepia'}),/Invalid OS theme/);
   for(const [action,min,max] of [['volume',0,200],['brightness',5,100]]){
     for(const percent of [min,max,50])assert.deepEqual(settingsInput({action,percent,command:'ignored'}),{action,percent});
     for(const percent of [null,true,'42',42.5,min-1,max+1,undefined])assert.throws(()=>settingsInput({action,percent}),/Invalid level/);
