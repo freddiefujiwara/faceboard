@@ -29,8 +29,14 @@ test('official wire data, restricted display tools and compact captions',async()
   const setup=setupMessage().setup;
   assert.equal(setup.model,'models/gemini-live-1');
   assert.deepEqual(setup.generationConfig.responseModalities,['AUDIO']);
-  assert.equal(setup.tools[0].functionDeclarations.length,6);
+  assert.equal(setup.tools[0].functionDeclarations.length,7);
   assert.ok(setup.tools[0].functionDeclarations.every(x=>x.parametersJsonSchema.type==='object'));
+  assert.equal(setup.inputAudioTranscription.constructor,Object);
+  const grounded=setupMessage({search:true}).setup.tools;
+  assert.deepEqual(grounded[0],{googleSearch:{}});
+  assert.equal(grounded[1].functionDeclarations.length,7);
+  assert.ok(grounded[1].functionDeclarations.some(x=>x.name==='open_url'));
+
   assert.equal(caption('前。\n次です。'),'次です。');
   assert.equal(caption('\u0000'),'');
   assert.deepEqual(audioMessage(loud),{realtimeInput:{audio:{data:loud.toString('base64'),mimeType:'audio/pcm;rate=16000'}}});
@@ -115,4 +121,38 @@ test('provider displays a generic connection error, re-registers after missing c
   const client={status:async()=>{},mic:async state=>{if(state==='idle')registered++;},patch:async x=>patches.push(x),overlay:async()=>({buttons:[]}),wait:async()=>{waits++;return waits===1?{}:{id:'microphone'};}};
   await runProvider({key:'test',client,signal:ctrl.signal,retryMs:1,call:async()=>{throw Error('secret');},sleep:async ms=>{if(ms===2000)ctrl.abort();}});
   assert.ok(registered>1);assert.ok(patches.some(p=>p.caption==='Geminiに接続できませんでした。'));assert.ok(!JSON.stringify(patches).includes('secret'));
+});
+
+test('search and display tools coexist, browser needs an explicit user request, grounded result retains suggestions',async()=>{
+  const f=fixture(),opened=[],shown=[];
+  const searchDisplay={show:async(text,html)=>shown.push({text,html})};
+  const running=f.start({search:true,searchDisplay,openWaitMs:5,open:async url=>{opened.push(url);return {ok:true,opened:true};}});
+  f.socket.open();
+  assert.deepEqual(f.socket.sent[0].setup.tools[0],{googleSearch:{}});
+  f.socket.message({setupComplete:{}});await until(()=>f.audio.input);
+  f.socket.message({toolCall:{functionCalls:[{id:'no',name:'open_url',args:{url:'https://example.com'}}]}});
+  await until(()=>f.socket.sent.length===2);assert.equal(opened.length,0);
+  assert.match(f.socket.sent[1].toolResponse.functionResponses[0].response.error,/direct user request/);
+  f.socket.message({toolCall:{functionCalls:[{id:'yes',name:'open_url',args:{url:'https://www.youtube.com/'}}]}});
+  f.socket.message({serverContent:{inputTranscription:{text:'YouTubeを開いてください',finished:true}}});
+  await until(()=>f.socket.sent.length===3);assert.deepEqual(opened,['https://www.youtube.com/']);
+  f.socket.message({toolCall:{functionCalls:[{id:'second',name:'open_url',args:{url:'https://example.com/'}}]}});
+  await until(()=>f.socket.sent.length===4);assert.equal(opened.length,1,'one navigation per user request');
+  const html='<div><a href="https://www.google.com/search?q=weather">天気</a></div>';
+  f.socket.message({serverContent:{outputTranscription:{text:'東京は'}}});
+  f.socket.message({serverContent:{groundingMetadata:{searchEntryPoint:{renderedContent:html}}}});
+  f.socket.message({serverContent:{outputTranscription:{text:'晴れです。'},turnComplete:true}});
+  await until(()=>shown.length===1);assert.deepEqual(shown,[{text:'東京は晴れです。',html}]);
+  f.controller.abort();await running;
+});
+test('search setup failure affects only a subsequent explicit call',async()=>{
+  const ctrl=new AbortController(),calls=[],patches=[];
+  let waits=0;
+  const client={status:async()=>{},mic:async()=>{},patch:async x=>patches.push(x),overlay:async()=>({buttons:[{id:'microphone'}]}),wait:async signal=>{await delay(1,undefined,{signal});waits++;return {id:'microphone'};}};
+  await runProvider({key:'test',client,signal:ctrl.signal,search:true,retryMs:1,call:async({search})=>{
+    calls.push(search);if(calls.length===1)throw Object.assign(new Error('quota secret'),{setupFailed:true});ctrl.abort();
+  },sleep:async()=>{}});
+  assert.deepEqual(calls,[true,false]);
+  assert.ok(patches.some(x=>x.caption.includes('次回は音声のみ')));
+  assert.ok(!JSON.stringify(patches).includes('quota secret'));
 });

@@ -329,3 +329,22 @@ test('real browser: provider choice, masked key, switch back without re-entering
   assert.deepEqual(JSON.parse(await readFile(state,'utf8')),{provider:'gemini',keyConfigured:true});
   assert.ok(payloads.every(x=>!x.includes('fixture-key')));assert.equal(external.length,0);
 });
+
+test('real Chromium: grounded response page keeps Google suggestions intact and private',async t=>{
+  const {createSearchDisplay}=await import('../providers/gemini/browser.mjs');
+  let address;
+  const display=createSearchDisplay({open:async url=>{address=url;}});
+  t.after(()=>display.close());
+  const suggestions='<style>.suggestion{color:blue}</style><div class="suggestion"><a href="https://www.google.com/search?q=weather">天気</a></div>';
+  await display.show('東京は晴れです。',suggestions);
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1200,height:800}});
+  const external=[];
+  await page.route('**/*',route=>{if(route.request().url()===address)return route.continue();external.push(route.request().url());return route.abort();});
+  await page.goto(address);
+  assert.equal(await page.getByText('東京は晴れです。',{exact:true}).count(),1);
+  const link=page.getByRole('link',{name:'天気'});await link.waitFor();
+  assert.equal(await link.getAttribute('href'),'https://www.google.com/search?q=weather');
+  assert.equal(await page.locator('.suggestion').count(),1);
+  assert.deepEqual(external,[]);
+});
