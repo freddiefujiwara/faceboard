@@ -16,6 +16,7 @@ const selectedLabel=element('wifi-selected');
 const connect=element('wifi-connect');
 const kiosk=element('kiosk-toggle');
 const returnHome=element('return-home-toggle');
+const themeSelect=element('theme-select');
 const hint=element('kiosk-hint');
 const keyboardCard=element('keyboard-card');
 const keyboard=element('keyboard-layout');
@@ -39,7 +40,7 @@ function renderLevel(key,value){
   level.output.textContent=level.value===null?'':level.value+'%';
   levelsCard.hidden=Object.values(levels).every(item=>item.row.hidden);
 }
-let pollTimer=null,updatePlan={},updateRunning=false,capabilities={},selected=null,busy=false,kioskMode=false,keyboardMode="simple",returnHomeMode=false,settingsReady=false,epoch=0;
+let pollTimer=null,updatePlan={},updateRunning=false,capabilities={},selected=null,busy=false,kioskMode=false,keyboardMode="simple",returnHomeMode=false,themeMode='light',settingsReady=false,epoch=0;
 
 const request=async input=>{
   const response=await fetch('/settings',{method:'POST',headers:{'Content-Type':'application/json','X-Faceboard':'1'},body:JSON.stringify(input)});
@@ -65,6 +66,7 @@ function setDisabled(){
   wifiChange.disabled=busy||!capabilities.wifi;
   kiosk.disabled=busy||!capabilities.kiosk;
   returnHome.disabled=busy||!settingsReady;
+  themeSelect.disabled=busy||!settingsReady;
   restart.disabled=busy||!capabilities.restart;
   updatesCheck.disabled=busy||updateRunning||!capabilities.updates;
   updatesApply.disabled=busy||updateRunning||!Object.keys(updatePlan).length;
@@ -146,6 +148,7 @@ function showState(data){
   if(!capabilities.updates){updatesNotice('未対応');clearUpdateDetails();}
   else if(!updatesUser.children.length&&!data.updateStatus)updatesNotice('未確認');
   settingsReady=true;returnHomeMode=data.returnHome===true;returnHome.checked=returnHomeMode;
+  themeMode=data.theme==='dark'?'dark':'light';themeSelect.value=themeMode;document.documentElement.dataset.theme=themeMode;
   current.textContent=capabilities.wifi?(data.network||'未接続'):'この端末では利用できません';
   kioskMode=data.kiosk===true;kiosk.checked=kioskMode;
   keyboardCard.hidden=!capabilities.keyboard;
@@ -203,6 +206,11 @@ kiosk.addEventListener('change',()=>{
 returnHome.addEventListener('change',()=>{
   const enabled=returnHome.checked;
   run({action:'returnHome',enabled},data=>{returnHomeMode=data.returnHome;notice('ホームの表示設定を保存しました。');},'設定を保存中…').then(()=>{returnHome.checked=returnHomeMode;});
+});
+themeSelect.addEventListener('change',()=>{
+  const theme=themeSelect.value;
+  document.documentElement.dataset.theme=theme;
+  run({action:'theme',theme},data=>{themeMode=data.theme;notice('テーマを保存しました。');},'設定を保存中…').then(()=>{themeSelect.value=themeMode;document.documentElement.dataset.theme=themeMode;});
 });
 keyboard.addEventListener('change',()=>{
   const layout=keyboard.value;

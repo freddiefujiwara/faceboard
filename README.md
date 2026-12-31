@@ -193,6 +193,10 @@ default. A normal display without this option keeps its mouse cursor.
 
 In Settings, turn on **通話終了時にホームへ戻る** to show the waiting face after a call. Turn it off to keep the last board. This is off by default and is saved beside the screen state. The voice control uses id `microphone`: a label of `×` during a call, then an enabled microphone icon when ready for the next call. That transition returns home when enabled; a caption or an idle face status alone does not.
 
+### Theme
+
+In Settings, select **テーマ → ダーク** for a neutral near-black display with near-white text, or **ライト** (the default) for the usual light display. The choice is saved beside the screen state and applies after a restart. Boards sent to the display keep their own colors.
+
 ### Update inventory
 
 In Settings, select **アップデート → 確認** to inspect current
