@@ -117,7 +117,11 @@ function showVersions(target,rows){
     const versions=document.createElement('span');versions.textContent=(item.current||'—')+(unchanged?' · ':' → ');
     const candidate=document.createElement('span');candidate.dataset.candidate='';
     candidate.textContent=unchanged?'更新なし':(item.candidate||'未確認');
-    versions.append(candidate);line.append(name,versions);target.append(line);
+    versions.append(candidate);line.append(name,versions);
+    if(typeof item.blockedReason==='string'&&item.blockedReason){
+      const reason=document.createElement('small');reason.dataset.blockedReason='';reason.textContent=item.blockedReason.slice(0,160);line.append(reason);
+    }
+    target.append(line);
   }
 }
 function showUpdates(data){
