@@ -95,7 +95,7 @@ export function displayClient({port=2525,fetchImpl=fetch}={}){
       const kept=buttons.filter(b=>!['microphone','mic'].includes(b.id)&&b.icon!=='microphone');
       if(state==='idle')kept.push({id:'microphone',label:'マイク',icon:'microphone',enabled});
       if(state==='calling')kept.push({id:'microphone',label:'×',enabled});
-      await request('/overlay',{buttons:kept,caption:null,avatar:null});
+      await request('/overlay',{buttons:kept,...(state==='calling'?{}:{caption:null,avatar:null})});
     },
     async status(state,text){
       const {screen}=await request('/state');
@@ -228,7 +228,10 @@ export async function runProvider({key,client=displayClient(),signal,call=runCal
       })().catch(()=>controller.abort());
       const result=await active;
       controller.abort();await ending;await enable;
-      if(result&&!signal.aborted)await client.patch({caption:'Geminiに接続できませんでした。'});
+      if(result&&!signal.aborted){
+        await client.patch({caption:'Geminiに接続できませんでした。'});
+        await sleep(2000,undefined,{signal}).catch(()=>{});
+      }
     }catch{/* Local display may be restarting. No secret or response is logged. */}
     finally{controller?.abort();}
     if(!signal.aborted)await sleep(retryMs,undefined,{signal}).catch(()=>{});

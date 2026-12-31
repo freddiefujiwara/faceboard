@@ -313,9 +313,9 @@ test('real browser: provider choice, masked key, switch back without re-entering
   const external=[],payloads=[];page.on('response',async r=>{if(r.url()===base+'/settings')payloads.push(await r.text());});
   await page.route('**/*',route=>{if(route.request().url().startsWith(base))return route.continue();external.push(route.request().url());return route.abort();});
   await page.goto(base);await page.getByRole('button',{name:'設定',exact:true}).click();
-  const provider=page.getByLabel('接続先',{exact:true});await provider.waitFor();
+  const provider=page.locator('#voice-provider');await provider.waitFor({timeout:8000});
   assert.equal(await provider.inputValue(),'muse');assert.equal(await page.locator('#voice-key-row').isVisible(),false);
-  await provider.selectOption('gemini');const key=page.getByLabel('APIキー',{exact:true});
+  await provider.selectOption('gemini');const key=page.locator('#voice-key');
   assert.equal(await key.getAttribute('type'),'password');assert.equal(await key.inputValue(),'');
   await key.fill('fixture-key');await page.locator('#voice-save').click();
   await page.getByText('音声AIを切り替えました。').waitFor();assert.equal(await key.inputValue(),'');
