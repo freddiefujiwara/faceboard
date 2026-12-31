@@ -64,6 +64,17 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
   const preferenceFile=stateFile ? stateFile+'.preferences.json' : null;
   let {returnHome,theme}=readPreferences(preferenceFile);
   const savePreferences=()=>save(preferenceFile,{returnHome,theme});
+  // The OS theme is the source of truth when the device adapter reports
+  // one; the saved preference is only a first-paint cache and the fallback
+  // for standalone displays without an adapter.
+  const syncOsTheme=result=>{
+    if(!['light','dark'].includes(result.osTheme))return false;
+    if(result.osTheme!==theme){theme=result.osTheme;savePreferences();}
+    return true;
+  };
+  // Settings requests wait for the startup sync so they never hit the
+  // adapter's busy guard or read a stale theme.
+  const startupSync=settingsCommand?settings({action:'status'}).then(syncOsTheme,()=>{}):null;
   const instanceId = randomUUID();
   let screen = load(stateFile);
   let revision = randomUUID();
@@ -186,6 +197,7 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
         if(req.headers['x-faceboard']!=='1')throw httpError(403,'Missing faceboard header');
         if(Number(req.headers['content-length'])>4096)throw httpError(413,'Request too large');
         const input=await body(req,4096);
+        if(startupSync)await startupSync;
         if(input?.action==='returnHome'){
           if(typeof input.enabled!=='boolean')throw httpError(400,'Invalid return home setting');
           returnHome=input.enabled;
@@ -194,11 +206,16 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
         }
         if(input?.action==='theme'){
           if(!['light','dark'].includes(input.theme))throw httpError(400,'Invalid theme setting');
-          theme=input.theme;
-          savePreferences();
-          return json(res,200,{ok:true,theme});
+          let osTheme=null;
+          if(settingsCommand){
+            try{const result=await settings({action:'osTheme',theme:input.theme});if(syncOsTheme(result))osTheme=theme;}catch{/* Older adapters cannot change the OS theme; keep the display theme only. */}
+          }
+          if(!osTheme){theme=input.theme;savePreferences();}
+          return json(res,200,{ok:true,theme,osTheme});
         }
-        return json(res,200,{...await settings(input),returnHome,theme});
+        const result=await settings(input);
+        syncOsTheme(result);
+        return json(res,200,{...result,returnHome,theme});
       }
       if (req.method === 'POST' && ['/screen','/status','/press','/overlay','/overlay/press','/notice'].includes(route)) {
         if (req.headers['x-faceboard'] !== '1') throw httpError(403,'Missing faceboard header');

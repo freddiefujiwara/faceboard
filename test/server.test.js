@@ -409,7 +409,7 @@ test('return home is opt-in and follows a completed voice call, not ordinary idl
   assert.equal((await(await post('/settings',{action:'status'})).json()).theme,'light');
   assert.match(await(await get('/')).text(),/data-theme="light"/);
   assert.equal((await post('/settings',{action:'theme',theme:'sepia'})).status,400);
-  assert.deepEqual(await(await post('/settings',{action:'theme',theme:'dark'})).json(),{ok:true,theme:'dark'});
+  assert.deepEqual(await(await post('/settings',{action:'theme',theme:'dark'})).json(),{ok:true,theme:'dark',osTheme:null});
   assert.match(await(await get('/')).text(),/data-theme="dark"/);
   assert.equal((await post('/settings',{action:'returnHome',enabled:'true'})).status,400);
   assert.equal((await post('/settings',{action:'returnHome',enabled:true},{'X-Faceboard':'0'})).status,403);
@@ -438,7 +438,7 @@ test('return home is opt-in and follows a completed voice call, not ordinary idl
   assert.equal((await(await second.post('/settings',{action:'status'})).json()).returnHome,true);
   assert.equal((await(await second.post('/settings',{action:'status'})).json()).theme,'dark','theme survives restart');
   assert.match(await(await second.get('/')).text(),/data-theme="dark"/);
-  assert.deepEqual(await(await second.post('/settings',{action:'theme',theme:'light'})).json(),{ok:true,theme:'light'});
+  assert.deepEqual(await(await second.post('/settings',{action:'theme',theme:'light'})).json(),{ok:true,theme:'light',osTheme:null});
   assert.equal(JSON.parse(await readFile(stateFile+'.preferences.json','utf8')).returnHome,true,'theme save keeps returnHome');
   assert.equal((await(await second.get('/state')).json()).screen.board,null);
   await second.post('/settings',{action:'returnHome',enabled:false});
@@ -453,4 +453,51 @@ test('return home is opt-in and follows a completed voice call, not ordinary idl
     assert.equal((await(await next.post('/settings',{action:'status'})).json()).theme,'light');
     await next.app.close();
   }
+});
+
+test('OS theme from the device adapter is the source of truth for the display theme',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'faceboard-os-theme-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const command=join(dir,'device');
+  await writeFile(command,`#!/usr/bin/env node
+let s='';for await(const c of process.stdin)s+=c;const data=JSON.parse(s);
+if(data.action==='osTheme'&&process.env.FAKE_OS_FAIL)console.log('{"ok":false}');
+else if(data.action==='osTheme'&&process.env.FAKE_OS_NONE)console.log('{"ok":true}');
+else if(data.action==='osTheme')console.log(JSON.stringify({ok:true,osTheme:data.theme}));
+else console.log(JSON.stringify({ok:true,capabilities:{osTheme:true},osTheme:process.env.FAKE_OS_THEME||'light'}));
+`,{mode:0o700});
+  const stateFile=join(dir,'screen.json');
+  process.env.FAKE_OS_THEME='dark';t.after(()=>{delete process.env.FAKE_OS_THEME;delete process.env.FAKE_OS_FAIL;delete process.env.FAKE_OS_NONE;});
+  const app=createFaceboard({stateFile,settingsCommand:command});
+  app.server.listen(0,'127.0.0.1');await once(app.server,'listening');t.after(()=>app.close());
+  const base='http://127.0.0.1:'+app.server.address().port;
+  const get=route=>fetch(base+route);
+  const post=data=>fetch(base+'/settings',{method:'POST',headers:{'Content-Type':'application/json','X-Faceboard':'1'},body:JSON.stringify(data)});
+  // Startup sync: the OS is dark even though no display preference was saved.
+  for(let i=0;i<50&&!/data-theme="dark"/.test(await (await get('/')).text());i++)await new Promise(r=>setTimeout(r,20));
+  assert.match(await (await get('/')).text(),/data-theme="dark"/,'display follows the OS theme at startup');
+  assert.deepEqual(JSON.parse(await readFile(stateFile+'.preferences.json','utf8')),{returnHome:false,theme:'dark'});
+  // Status sync: an OS change made elsewhere is adopted on the next status read.
+  process.env.FAKE_OS_THEME='light';
+  const status=await (await post({action:'status'})).json();
+  assert.equal(status.osTheme,'light');assert.equal(status.theme,'light');
+  assert.match(await (await get('/')).text(),/data-theme="light"/);
+  // Same OS theme again: no change, still reported.
+  assert.equal((await (await post({action:'status'})).json()).theme,'light');
+  // Changing the setting changes the OS theme and the display follows.
+  assert.deepEqual(await (await post({action:'theme',theme:'dark'})).json(),{ok:true,theme:'dark',osTheme:'dark'});
+  assert.match(await (await get('/')).text(),/data-theme="dark"/);
+  // An adapter that cannot change the OS theme falls back to the display theme only.
+  process.env.FAKE_OS_FAIL='1';
+  assert.deepEqual(await (await post({action:'theme',theme:'light'})).json(),{ok:true,theme:'light',osTheme:null});
+  delete process.env.FAKE_OS_FAIL;process.env.FAKE_OS_NONE='1';
+  assert.deepEqual(await (await post({action:'theme',theme:'dark'})).json(),{ok:true,theme:'dark',osTheme:null});
+  delete process.env.FAKE_OS_NONE;
+  await app.close();
+  // A missing adapter at startup keeps the saved display theme.
+  const broken=createFaceboard({stateFile,settingsCommand:join(dir,'missing')});
+  broken.server.listen(0,'127.0.0.1');await once(broken.server,'listening');t.after(()=>broken.close());
+  const brokenBase='http://127.0.0.1:'+broken.server.address().port;
+  assert.match(await (await fetch(brokenBase+'/')).text(),/data-theme="dark"/);
+  await new Promise(r=>setTimeout(r,50));
+  await broken.close();
 });

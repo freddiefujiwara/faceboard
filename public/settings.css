@@ -142,9 +142,7 @@ html[data-theme=dark] #wifi-password{border-color:#59636B;background:#101214;col
 html[data-theme=dark] #settings-status,html[data-theme=dark] #wifi-status{color:#C9D1D6}
 html[data-theme=dark] #settings-status[data-error=true],html[data-theme=dark] #wifi-status[data-error=true],html[data-theme=dark] #updates-summary[data-error=true]{color:#FF9D9D}
 html[data-theme=dark] #settings-panel :focus-visible{outline-color:#F2F4F5}
-html[data-theme=dark] #keyboard-layout,html[data-theme=dark] #theme-select{color:#F2F4F5;background:#23282E;border-color:#59636B}
-html[data-theme=dark] #theme-select{font:inherit;border:1px solid #59636B;border-radius:10px;padding:9px;max-width:52%}
+html[data-theme=dark] #keyboard-layout{color:#F2F4F5;background:#23282E;border-color:#59636B}
 html[data-theme=dark] .version-row [data-candidate]{color:#F2F4F5}
 html[data-theme=dark] #updates-details summary{color:#C9D1D6}
 html[data-theme=dark] .level-row input{accent-color:#F2F4F5}
-#theme-select{font:inherit;color:#38576a;background:#f4f7f8;border:1px solid #aebec8;border-radius:10px;padding:9px;max-width:52%}
