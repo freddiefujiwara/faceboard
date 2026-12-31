@@ -31,7 +31,7 @@ test('official wire data, restricted display tools and compact captions',async()
   assert.deepEqual(setup.generationConfig.responseModalities,['AUDIO']);
   assert.equal(setup.tools[0].functionDeclarations.length,7);
   assert.ok(setup.tools[0].functionDeclarations.every(x=>x.parametersJsonSchema.type==='object'));
-  assert.equal(setup.inputAudioTranscription.constructor,Object);
+  assert.deepEqual(setup.inputAudioTranscription,{languageCodes:['ja']});
   const grounded=setupMessage({search:true}).setup.tools;
   assert.deepEqual(grounded[0],{googleSearch:{}});
   assert.equal(grounded[1].functionDeclarations.length,7);
@@ -155,4 +155,34 @@ test('search setup failure affects only a subsequent explicit call',async()=>{
   assert.deepEqual(calls,[true,false]);
   assert.ok(patches.some(x=>x.caption.includes('次回は音声のみ')));
   assert.ok(!JSON.stringify(patches).includes('quota secret'));
+});
+
+test('a playback pause flushes input once and resumes without capturing speaker audio',async()=>{
+  let now=10000;
+  const f=fixture(),running=f.start({now:()=>now});
+  f.socket.open();f.socket.message({setupComplete:{}});await until(()=>f.audio.input);
+  const end={realtimeInput:{audioStreamEnd:true}};
+  const output=Buffer.alloc(48000*3);
+  const play=async()=>{const count=f.events.filter(e=>Array.isArray(e)&&e[0]==='play').length;f.socket.message({serverContent:{modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data:output.toString('base64')}}]}}});await until(()=>f.events.filter(e=>Array.isArray(e)&&e[0]==='play').length===count+1);};
+  f.audio.input(loud);
+  await play();
+  now+=999;f.audio.input(loud);assert.equal(f.socket.sent.length,2,'short gap is not flushed');
+  now+=1;f.audio.input(loud);assert.deepEqual(f.socket.sent.at(-1),end);
+  now+=1000;f.audio.input(loud);assert.equal(f.socket.sent.length,3,'only one flush while paused');
+  now+=1500;f.audio.input(loud);assert.deepEqual(f.socket.sent.at(-1),audioMessage(loud));
+  await play();
+  now+=500;f.audio.input(loud);
+  now+=3000;f.audio.input(loud);
+  assert.deepEqual(f.socket.sent.slice(-2),[end,audioMessage(loud)],'resume flushes a long gap even if no intermediate input callback occurred');
+  f.controller.abort();await running;
+});
+test('playback before any microphone audio has no stream to flush',async()=>{
+  let now=2000;
+  const f=fixture(),running=f.start({now:()=>now});
+  f.socket.open();f.socket.message({setupComplete:{}});await until(()=>f.audio.input);
+  f.socket.message({serverContent:{modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data:Buffer.alloc(48000*3).toString('base64')}}]}}});
+  await until(()=>f.events.some(e=>Array.isArray(e)&&e[0]==='play'));
+  now+=1000;f.audio.input(loud);assert.equal(f.socket.sent.length,1);
+  now+=3000;f.audio.input(loud);assert.deepEqual(f.socket.sent.at(-1),audioMessage(loud));
+  f.controller.abort();await running;
 });
