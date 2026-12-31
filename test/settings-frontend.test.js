@@ -14,10 +14,10 @@ class Element{
   close(){this.open=false;this.fire('close');}
 }
 test('settings view exercises all actions, failures, cancellation and stale responses',async t=>{
-  const ids=['levels-card','volume-row','volume-level','volume-value','brightness-row','brightness-level','brightness-value','settings-panel','settings-open','settings-close','settings-status','wifi-status','wifi-change','wifi-options','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','return-home-toggle','theme-toggle','updates-check','updates-apply','updates-groups','updates-details','updates-meta','updates-user','updates-admin','updates-summary','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
+  const ids=['voice-card','voice-form','voice-provider','voice-key','voice-key-row','voice-hint','voice-save','levels-card','volume-row','volume-level','volume-value','brightness-row','brightness-level','brightness-value','settings-panel','settings-open','settings-close','settings-status','wifi-status','wifi-change','wifi-options','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','return-home-toggle','theme-toggle','updates-check','updates-apply','updates-groups','updates-details','updates-meta','updates-user','updates-admin','updates-summary','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
   const els=Object.fromEntries(ids.map(id=>[id,new Element()]));
   const get=id=>els[id];
-  const yes={wifi:true,kiosk:true,restart:true,keyboard:true,updates:true,volume:true,brightness:true},no={wifi:false,kiosk:false,restart:false};
+  const yes={wifi:true,kiosk:true,restart:true,keyboard:true,updates:true,volume:true,brightness:true,voice:true},no={wifi:false,kiosk:false,restart:false};
   const network=(ssid,security,active=false)=>({ssid,security,active,bssid:'12:34:56:78:9a:bc',signal:50});
   const rows=[network('Connected','psk',true),network('Personal','psk'),network('Guest','open'),network('Enterprise','unsupported')];
   let handler;
@@ -40,7 +40,7 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   assert.equal(get('wifi-current').textContent,'この端末では利用できません');
   assert.equal(get('levels-card').hidden,true);
   assert.equal(get('wifi-refresh').disabled,true);
-  assert.equal(get('keyboard-card').hidden,true);
+  assert.equal(get('keyboard-card').hidden,true);assert.equal(get('voice-card').hidden,true);
   assert.equal(get('updates-check').disabled,true);
   get('settings-close').fire('click');
   assert.equal(get('settings-panel').open,false);
@@ -50,6 +50,24 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   assert.equal(get('wifi-current').textContent,'Connected');
   assert.equal(get('wifi-options').hidden,true);
   assert.equal(get('wifi-list').children.length,0);
+  assert.equal(get('voice-card').hidden,false);
+  assert.equal(get('voice-provider').value,'muse');
+  assert.equal(get('voice-key-row').hidden,true);
+  get('voice-provider').value='gemini';get('voice-provider').fire('change');
+  assert.equal(get('voice-key-row').hidden,false);
+  get('voice-key').value=' test_key ';
+  handler=input=>{assert.deepEqual(input,{action:'voice',provider:'gemini',apiKey:'test_key'});return success(result(yes,{voice:{provider:'gemini',keyConfigured:true}}));};
+  get('voice-form').fire('submit');await flush();assert.equal(get('voice-key').value,'');
+  assert.equal(get('voice-provider').value,'gemini');assert.match(get('voice-key').placeholder,/保存済み/);
+  get('voice-provider').value='muse';get('voice-provider').fire('change');
+  handler=()=>({ok:false});get('voice-form').fire('submit');await flush();
+  assert.equal(get('voice-provider').value,'gemini');
+  handler=input=>{assert.deepEqual(input,{action:'voice',provider:'muse',apiKey:''});return success(result(yes,{voice:{provider:'muse',keyConfigured:true}}));};
+  get('voice-provider').value='muse';get('voice-provider').fire('change');get('voice-form').fire('submit');await flush();
+  assert.equal(get('voice-provider').value,'muse');
+  handler=input=>success(input.action==='status'?result(yes,{network:'Connected'}):result());
+  get('settings-status').textContent='';
+
   get('wifi-change').fire('click');await flush();
   assert.equal(get('wifi-options').hidden,false);
   assert.equal(get('wifi-current').textContent,'未接続');

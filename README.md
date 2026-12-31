@@ -205,3 +205,11 @@ the check on demand and separates user tools (npm and mise) from the
 administrator OS, APT and SDK inventory. The local APT cache is not
 refreshed. This check never installs, updates, or restarts anything.
 Missing versions and failed queries are shown as unknown.
+
+### Optional Gemini Live provider
+
+The separately installable [Faceboard Gemini adapter](providers/gemini/)
+uses the existing local HTTP and overlay API. It is not part of the
+Faceboard server or its runtime dependencies. On a supported Linux
+device, Faceboard Setup provides the provider selection and private
+key storage for Muse and Gemini Live.

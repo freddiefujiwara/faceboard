@@ -29,6 +29,14 @@
         <div id="keyboard-card" hidden><label class="settings-row" for="keyboard-layout"><span><strong>画面キーボード</strong></span><select id="keyboard-layout" disabled><option value="code">Code</option><option value="simple">シンプル</option><option value="none">なし</option></select></label></div>
       </section>
     </div>
+    <section class="settings-card maintenance-card" id="voice-card" aria-labelledby="voice-title" hidden>
+      <h2 id="voice-title" class="group-title">音声AI</h2>
+      <form id="voice-form">
+        <label class="settings-row" for="voice-provider"><strong>接続先</strong><select id="voice-provider" disabled><option value="muse">Muse</option><option value="gemini">Gemini Live</option></select></label>
+        <label class="settings-row" id="voice-key-row" for="voice-key" hidden><strong>APIキー</strong><input id="voice-key" type="password" autocomplete="off" spellcheck="false" maxlength="256" placeholder="APIキーを貼り付け"></label>
+        <div class="settings-actions"><small id="voice-hint" class="settings-note" role="status"></small><button id="voice-save" type="submit" class="primary-action" disabled>保存</button></div>
+      </form>
+    </section>
     <section class="settings-card maintenance-card" aria-labelledby="app-title">
       <h2 id="app-title" class="group-title">メンテナンス</h2>
       <section aria-labelledby="updates-title">

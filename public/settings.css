@@ -146,3 +146,9 @@ html[data-theme=dark] #keyboard-layout{color:#F2F4F5;background:#23282E;border-c
 html[data-theme=dark] .version-row [data-candidate]{color:#F2F4F5}
 html[data-theme=dark] #updates-details summary{color:#C9D1D6}
 html[data-theme=dark] .level-row input{accent-color:#F2F4F5}
+
+#voice-key { width:min(100%,18rem); min-width:0; }
+#voice-form .settings-actions { justify-content:space-between; }
+#voice-key-row[hidden],#voice-card[hidden]{display:none}
+#voice-key {font:inherit;padding:12px 14px;border:1px solid #b7c9d3;background:#fff;border-radius:10px;color:#243f50;min-height:44px}
+html[data-theme=dark] #voice-key{border-color:#59636B;background:#101214;color:#F2F4F5}
