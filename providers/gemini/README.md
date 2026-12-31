@@ -70,3 +70,8 @@ npm pack --dry-run
 Tests use synthetic audio and a local/fake Gemini peer. They do not
 contact Google or use a real API key. A real audio call on the Surface
 needs a user-provided key and a working microphone and speaker.
+
+Speech recognition uses a Japanese language hint. Input pauses during
+speaker playback to prevent feedback; a pause of at least one second
+flushes the audio stream before listening resumes. This is not yet
+full-duplex interruption.
