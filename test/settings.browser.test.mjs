@@ -82,10 +82,10 @@ test('real browser: gear, Wi-Fi list, password, display mode and confirmation',a
   await page.locator('#restart-confirm-button').click();
   await page.locator('#settings-panel').waitFor({state:'hidden'});
   const requests=(await readFile(log,'utf8')).trim().split('\n').map(JSON.parse);
-  assert.deepEqual(requests.map(x=>x.action),['status','scan','connect','connect','kiosk','keyboard','restart']);
-  assert.deepEqual(requests[3],{action:'connect',ssid:'Shop Wi-Fi',bssid:'12:34:56:78:9a:bc',password:true});
-  assert.deepEqual(requests[4],{action:'kiosk',enabled:false});
-  assert.deepEqual(requests[5],{action:'keyboard',layout:'simple'});
+  assert.deepEqual(requests.map(x=>x.action),['status','status','scan','connect','connect','kiosk','keyboard','restart']);
+  assert.deepEqual(requests[4],{action:'connect',ssid:'Shop Wi-Fi',bssid:'12:34:56:78:9a:bc',password:true});
+  assert.deepEqual(requests[5],{action:'kiosk',enabled:false});
+  assert.deepEqual(requests[6],{action:'keyboard',layout:'simple'});
   assert.deepEqual(errors,[]);
   assert.deepEqual(external,[],'all requests remain local');
 });
@@ -215,7 +215,7 @@ test('real browser: update inventory is on demand and separates permissions',asy
     assert.equal(await page.locator('#updates-apply').isVisible(),false);
     await page.close();
   }
-  assert.deepEqual((await readFile(log,'utf8')).trim().split('\n'),['status','updates','applyUpdates','updateStatus','status','updates','applyUpdates','updateStatus']);
+  assert.deepEqual((await readFile(log,'utf8')).trim().split('\n'),['status','status','updates','applyUpdates','updateStatus','status','updates','applyUpdates','updateStatus']);
 });
 
 test('real browser: touch-sized volume and brightness sliders use the local settings route and readback',async t=>{
@@ -245,7 +245,7 @@ test('real browser: touch-sized volume and brightness sliders use the local sett
   assert.equal(await brightness.inputValue(),'45');
   await brightness.fill('65');await page.waitForFunction(()=>document.querySelector('#brightness-value').textContent==='65%'&&!document.querySelector('#brightness-level').disabled);
   assert.equal(await page.locator('#settings-panel').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
-  assert.deepEqual((await readFile(log,'utf8')).trim().split('\n').map(JSON.parse),[{action:'status'},{action:'volume',percent:85},{action:'brightness',percent:44},{action:'brightness',percent:65}]);
+  assert.deepEqual((await readFile(log,'utf8')).trim().split('\n').map(JSON.parse),[{action:'status'},{action:'status'},{action:'volume',percent:85},{action:'brightness',percent:44},{action:'brightness',percent:65}]);
 });
 
 test('real browser: minimal layout keeps daily controls visible, hides optional details until requested',async t=>{
@@ -288,5 +288,5 @@ test('real browser: minimal layout keeps daily controls visible, hides optional 
     assert.equal(await page.locator('#updates-groups').isVisible(),false);
     await page.close();
   }
-  assert.deepEqual((await readFile(log,'utf8')).trim().split('\n'),['status','updates','status','updates']);
+  assert.deepEqual((await readFile(log,'utf8')).trim().split('\n'),['status','status','updates','status','updates']);
 });
