@@ -68,11 +68,13 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
   // one; the saved preference is only a first-paint cache and the fallback
   // for standalone displays without an adapter.
   const syncOsTheme=result=>{
-    if(!['light','dark'].includes(result?.osTheme))return false;
+    if(!['light','dark'].includes(result.osTheme))return false;
     if(result.osTheme!==theme){theme=result.osTheme;savePreferences();}
     return true;
   };
-  if(settingsCommand)settings({action:'status'}).then(syncOsTheme,()=>{});
+  // Settings requests wait for the startup sync so they never hit the
+  // adapter's busy guard or read a stale theme.
+  const startupSync=settingsCommand?settings({action:'status'}).then(syncOsTheme,()=>{}):null;
   const instanceId = randomUUID();
   let screen = load(stateFile);
   let revision = randomUUID();
@@ -195,6 +197,7 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
         if(req.headers['x-faceboard']!=='1')throw httpError(403,'Missing faceboard header');
         if(Number(req.headers['content-length'])>4096)throw httpError(413,'Request too large');
         const input=await body(req,4096);
+        if(startupSync)await startupSync;
         if(input?.action==='returnHome'){
           if(typeof input.enabled!=='boolean')throw httpError(400,'Invalid return home setting');
           returnHome=input.enabled;
