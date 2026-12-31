@@ -23,10 +23,36 @@ It does not open a microphone or a Google connection while idle.
 The first version uses turn-based audio: while Gemini speaks, local
 microphone audio is not forwarded to avoid speaker feedback.
 
-The six Faceboard UI tools work with facts Gemini knows or that you
-give it. This adapter has no access to your private Muse data,
+The six Faceboard UI tools work with facts Gemini knows, that you give it,
+or that it obtains with Google Search. This adapter has no access to your private Muse data,
 calendar, account, or terminal. It cannot run shell commands.
 Actual access to other personal services will need separate work.
+
+## Search and open a web page
+
+When the existing Surface browser opener (`~/.local/bin/surface-web-open`)
+is installed, the adapter enables Google's built-in Search grounding.
+Search can answer current public questions. At the end of a grounded
+turn it displays the answer and the associated Google Search suggestions
+on a private local page. It does not keep this page or search results
+on disk. This is an audio API, not a logged-in browser account.
+
+Say "ブラウザでYouTubeを開いて" to open a page. The adapter uses
+the existing reviewed Surface browser opener, with a single validated
+HTTP/HTTPS URL argument. It does not execute arbitrary commands, read
+the opened page, click a link, or send a secret. An input audio
+transcription is used only in memory to check that you asked to open a page.
+
+Your Gemini project's Google Search quota and billing apply. Search
+may require a paid plan depending on your account and Google limits.
+No billing setting is changed by the adapter. Set
+`FACEBOARD_GEMINI_SEARCH=0` in the optional service environment to turn
+Search off. If a search-enabled connection fails before startup, the
+next explicit microphone press uses voice-only mode until the service
+is restarted. The display tells you when this happens.
+
+- [Google Live API tool combinations](https://ai.google.dev/gemini-api/docs/live-tools#combine-tools)
+- [Google Search grounding terms](https://ai.google.dev/gemini-api/docs/terms#grounding-with-google-search)
 
 ## Protocol
 
