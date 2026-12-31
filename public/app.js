@@ -213,6 +213,7 @@ async function press(buttonId,screenId,revision){
   finally{inFlight=false;disableButtons();}
 }
 // Draw the initial board before connecting to the server.
+document.addEventListener('faceboard-theme',()=>{if(current&&!current.screen.board)drawInitial(currentFaceState);});
 drawInitial('idle');
 renderCaption();
 globalThis.addEventListener('resize',()=>{repaint();repaintMini();});

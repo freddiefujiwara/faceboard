@@ -25,7 +25,7 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   let timer;
   globalThis.setTimeout=fn=>{timer=fn;return 1;};
   globalThis.clearTimeout=()=>{timer=null;};
-  globalThis.document={getElementById:get,createElement:()=>new Element(),documentElement:{dataset:{}}};
+  let themeEvents=0;globalThis.document={getElementById:get,createElement:()=>new Element(),documentElement:{dataset:{}},dispatchEvent:event=>{assert.equal(event.type,'faceboard-theme');themeEvents++;}};
   globalThis.fetch=async(url,options)=>{
     assert.equal(url,'/settings');
     assert.equal(options.headers['X-Faceboard'],'1');
@@ -113,6 +113,7 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   get('theme-select').value='light';handler=()=>({ok:false});get('theme-select').fire('change');await flush();
   assert.equal(get('theme-select').value,'dark','failed save reverts the select');
   assert.equal(document.documentElement.dataset.theme,'dark','failed save reverts the theme');
+  assert.equal(themeEvents,4,'theme change repaints the board behind the dialog');
   assert.equal(get('updates-check').disabled,false);
   handler=input=>{assert.deepEqual(input,{action:'updates'});return success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[{name:'Node.js',source:'mise',current:'24.0.0',candidate:'24.1.0'},{name:'Python',source:'mise',current:'3.14.11',candidate:'3.14.11'}],admin:[{name:'OS',source:'OS',current:null,candidate:null}],aptCount:null}});};
   get('updates-check').fire('click');await flush();

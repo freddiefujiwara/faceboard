@@ -48,10 +48,10 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   let request;
   let reloads=0;
   const old={location:globalThis.location,document:globalThis.document,EventSource:globalThis.EventSource,Image:globalThis.Image,fetch:globalThis.fetch,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,matchMedia:globalThis.matchMedia,addEventListener:globalThis.addEventListener};
-  let resizeHandler;
+  let resizeHandler,themeHandler;
   Object.assign(globalThis,{
     location:{reload:()=>reloads++},
-    document:{querySelector:s=>els[s.slice(1)],createElement:tag=>{assert.equal(tag,'button');return new Element();},documentElement:{dataset:{theme:'light'}}},
+    document:{querySelector:s=>els[s.slice(1)],createElement:tag=>{assert.equal(tag,'button');return new Element();},documentElement:{dataset:{theme:'light'}},addEventListener:(type,fn)=>{assert.equal(type,'faceboard-theme');themeHandler=fn;}},
     EventSource:Events,Image:Img,
     addEventListener:(type,fn)=>{assert.equal(type,'resize');resizeHandler=fn;fn();},
     fetch:async (...args)=>request(...args),requestAnimationFrame:raf,cancelAnimationFrame:()=>{rafCallback=null;},matchMedia:undefined
@@ -306,6 +306,7 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   sse.emit('overlay',{caption:null,buttons:[],revision:'o5',avatar:null});
   await flush();assert.equal(mini.hidden,true);resizeHandler();
   document.documentElement.dataset.theme='dark';
+  themeHandler();await flush();
   calls.length=0;
   sse.emit('screen',{screen:base,revision:'dark',pressed:null});
   sse.emit('overlay',{caption:null,buttons:[{id:'microphone',label:'マイク',enabled:true,icon:'microphone'}],revision:'dark-voice'});
@@ -316,6 +317,8 @@ test('frontend renders Board JSON, handles actions, stale events and reconnects'
   sse.emit('status',{revision:'dark',face,caption:''});
   await flush();
   assert(calls.some(x=>x[0]==='ellipse'),'dark board repaints from cache');
+  calls.length=0;themeHandler();await flush();
+  assert(calls.some(x=>x[0]==='ellipse'),'theme event repaints the face board');
   document.documentElement.dataset.theme='light';
   sse.onerror();sse.emit('screen',{...snapshot,revision:'same'},'instance-a');assert.equal(reloads,0);
   sse.onerror();sse.emit('screen',{...snapshot,revision:'new'},'instance-b');assert.equal(reloads,1);assert.equal(sse.closed,true);

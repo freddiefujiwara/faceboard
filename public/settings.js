@@ -210,7 +210,8 @@ returnHome.addEventListener('change',()=>{
 themeSelect.addEventListener('change',()=>{
   const theme=themeSelect.value;
   document.documentElement.dataset.theme=theme;
-  run({action:'theme',theme},data=>{themeMode=data.theme;notice('テーマを保存しました。');},'設定を保存中…').then(()=>{themeSelect.value=themeMode;document.documentElement.dataset.theme=themeMode;});
+  document.dispatchEvent(new Event('faceboard-theme'));
+  run({action:'theme',theme},data=>{themeMode=data.theme;notice('テーマを保存しました。');},'設定を保存中…').then(()=>{themeSelect.value=themeMode;document.documentElement.dataset.theme=themeMode;document.dispatchEvent(new Event('faceboard-theme'));});
 });
 keyboard.addEventListener('change',()=>{
   const layout=keyboard.value;
