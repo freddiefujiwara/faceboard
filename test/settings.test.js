@@ -15,6 +15,8 @@ test('settings input validates and allowlists every field',()=>{
   assert.deepEqual(settingsInput({action:'status',password:'ignored'}),{action:'status'});
   for(const layout of ['code','simple','none'])assert.deepEqual(settingsInput({action:'keyboard',layout,ignored:true}),{action:'keyboard',layout});
   assert.throws(()=>settingsInput({action:'keyboard',layout:'shell'}),/Invalid/);
+  for(const [provider,apiKey] of [['muse',''],['gemini',''],['gemini','test-key_123']])assert.deepEqual(settingsInput({action:'voice',provider,apiKey,ignored:true}),{action:'voice',provider,apiKey});
+  for(const [provider,apiKey] of [['bad',''],['gemini',null],['gemini','x'.repeat(257)],['gemini','x y'],['muse','x']])assert.throws(()=>settingsInput({action:'voice',provider,apiKey}),/Invalid voice setting/);
   for(const theme of ['light','dark'])assert.deepEqual(settingsInput({action:'osTheme',theme,ignored:true}),{action:'osTheme',theme});
   assert.throws(()=>settingsInput({action:'osTheme',theme:'sepia'}),/Invalid OS theme/);
   for(const [action,min,max] of [['volume',0,200],['brightness',5,100]]){

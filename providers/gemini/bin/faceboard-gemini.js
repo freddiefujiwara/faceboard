@@ -1,0 +1,19 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {runProvider,displayClient} from '../live.mjs';
+
+const controller=new AbortController();
+for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>controller.abort());
+const root=process.env.XDG_CONFIG_HOME||path.join(os.homedir(),'.config');
+const filename=path.join(root,'faceboard','gemini-key.json');
+try{
+  const stat=fs.lstatSync(filename);
+  if(!stat.isFile()||(stat.mode&0o077)!==0||stat.uid!==process.getuid())throw Error('Invalid key file');
+  const {apiKey}=JSON.parse(fs.readFileSync(filename,'utf8'));
+  await runProvider({key:apiKey,client:displayClient(),signal:controller.signal,reportUsage:usage=>console.info('gemini-usage '+JSON.stringify(usage))});
+}catch{
+  console.error('Faceboard Gemini needs a private API key file and a working local display.');
+  process.exitCode=1;
+}

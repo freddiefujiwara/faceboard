@@ -16,6 +16,10 @@ jobs:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
+      - run: npm ci --prefix providers/gemini --ignore-scripts --no-audit --no-fund
+      - run: npm test --prefix providers/gemini
+      - run: npm pack --dry-run ./providers/gemini
+      - run: node --test test/gemini.integration.test.mjs
       - run: npx playwright install --with-deps chromium --only-shell
       - run: npm run test:browser
       - run: npm pack --dry-run

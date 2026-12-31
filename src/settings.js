@@ -6,7 +6,7 @@ const appRoot=fileURLToPath(new URL('../',import.meta.url));
 
 const unavailable={ok:true,capabilities:{wifi:false,kiosk:false,restart:false},network:null,kiosk:null};
 const error=(status,message)=>Object.assign(new Error(message),{status});
-const actions=new Set(['status','scan','connect','kiosk','restart','keyboard','updates','applyUpdates','updateStatus','volume','brightness','osTheme']);
+const actions=new Set(['status','scan','connect','kiosk','restart','keyboard','updates','applyUpdates','updateStatus','volume','brightness','osTheme','voice']);
 
 export function settingsInput(value) {
   if (!value || typeof value!=='object' || Array.isArray(value) || !actions.has(value.action)) throw error(400,'Invalid settings request');
@@ -25,6 +25,12 @@ export function settingsInput(value) {
     const min=value.action==='brightness'?5:0,max=value.action==='volume'?200:100;
     if(!Number.isInteger(value.percent)||value.percent<min||value.percent>max)throw error(400,'Invalid level');
     return {action:value.action,percent:value.percent};
+  }
+  if(value.action==='voice'){
+    const {provider,apiKey}=value;
+    if(!['muse','gemini'].includes(provider)||typeof apiKey!=='string'||apiKey.length>256||
+       !/^[A-Za-z0-9_-]*$/.test(apiKey)||(provider==='muse'&&apiKey))throw error(400,'Invalid voice setting');
+    return {action:'voice',provider,apiKey};
   }
   if(value.action==='osTheme'){
     if(!['light','dark'].includes(value.theme))throw error(400,'Invalid OS theme');

@@ -31,6 +31,21 @@ const updatesAdmin=element('updates-admin');
 const updatesSummary=element('updates-summary');
 const confirmation=element('restart-confirm');
 const levelsCard=element('levels-card');
+const voiceCard=element('voice-card'),voiceForm=element('voice-form'),voiceProvider=element('voice-provider'),voiceKey=element('voice-key'),voiceKeyRow=element('voice-key-row'),voiceHint=element('voice-hint'),voiceSave=element('voice-save');
+let voiceMode='muse',voiceKeySaved=false;
+function renderVoice(){
+  voiceKeyRow.hidden=voiceProvider.value!=='gemini';
+  voiceKey.disabled=voiceKeyRow.hidden||busy;
+  voiceKey.placeholder=voiceKeySaved?'••••••••（保存済み）':'APIキーを貼り付け';
+  voiceHint.textContent=voiceProvider.value==='gemini'?'APIキーは端末に保存されます。':'';
+}
+function showVoice(data){
+  voiceCard.hidden=!data.capabilities.voice;
+  voiceMode=data.voice?.provider==='gemini'?'gemini':'muse';
+  voiceKeySaved=data.voice?.keyConfigured===true;
+  voiceProvider.value=voiceMode;voiceKey.value='';renderVoice();
+}
+
 const levels=Object.fromEntries(['volume','brightness'].map(key=>[key,{row:element(key+'-row'),input:element(key+'-level'),output:element(key+'-value'),value:null}]));
 function renderLevel(key,value){
   const level=levels[key],min=key==='brightness'?5:0,max=key==='volume'?200:100;
@@ -72,6 +87,9 @@ function setDisabled(){
   updatesApply.disabled=busy||updateRunning||!Object.keys(updatePlan).length;
   keyboard.disabled=busy||!capabilities.keyboard;
   for(const level of Object.values(levels))level.input.disabled=busy||updateRunning||level.value===null;
+  voiceProvider.disabled=busy||!capabilities.voice;
+  voiceSave.disabled=busy||!capabilities.voice;
+  voiceKey.disabled=voiceKeyRow.hidden||busy;
   connect.disabled=busy;
   for(const button of list.querySelectorAll('button'))button.disabled=busy||button.dataset.unsupported==='true';
 }
@@ -139,7 +157,7 @@ function monitorUpdate(){
   },2000);
 }
 function showState(data){
-  capabilities=data.capabilities;
+  capabilities=data.capabilities;showVoice(data);
   for(const key of Object.keys(levels))renderLevel(key,capabilities[key]?data[key]:null);
   updateRunning=data.updateStatus==='running';
   if(updateRunning){updatesNotice('更新中…');monitorUpdate();}
@@ -169,13 +187,13 @@ async function run(input,apply,message,feedback=notice){
 async function load(){
   for(const key of Object.keys(levels))renderLevel(key,null);
   wifiNotice('');showWifiOptions(false);clearUpdateDetails();updatesNotice('未確認');
-  capabilities={};updatePlan={};updatesApply.hidden=true;settingsReady=false;keyboardCard.hidden=true;clearSelection();list.replaceChildren();confirmation.hidden=true;current.textContent='';hint.textContent='';
+  voiceCard.hidden=true;voiceKey.value='';capabilities={};updatePlan={};updatesApply.hidden=true;settingsReady=false;keyboardCard.hidden=true;clearSelection();list.replaceChildren();confirmation.hidden=true;current.textContent='';hint.textContent='';
   await run({action:'status'},data=>{showState(data);notice('');},'設定を確認中…');
 }
 function scan(){clearSelection();return run({action:'scan'},data=>{showState(data);showNetworks(data.networks);wifiNotice(data.networks.length?'接続先を選択してください。':'Wi-Fiが見つかりませんでした。');},'Wi-Fiを検索中…',wifiNotice);}
 open.addEventListener('click',()=>{panel.showModal();load();});
 close.addEventListener('click',()=>panel.close());
-panel.addEventListener('close',()=>{epoch++;clearTimeout(pollTimer);clearSelection();confirmation.hidden=true;});
+panel.addEventListener('close',()=>{epoch++;clearTimeout(pollTimer);clearSelection();voiceKey.value='';confirmation.hidden=true;});
 wifiChange.addEventListener('click',()=>{
   const expanded=wifiOptions.hidden;showWifiOptions(expanded);wifiNotice('');
   if(expanded)scan();
@@ -221,4 +239,13 @@ restart.addEventListener('click',()=>{confirmation.hidden=false;});
 element('restart-cancel').addEventListener('click',()=>{confirmation.hidden=true;});
 element('restart-confirm-button').addEventListener('click',()=>{
   confirmation.hidden=true;run({action:'restart'},()=>{notice('Faceboardを再起動しています…');panel.close();},'再起動を準備中…');
+});
+
+voiceProvider.addEventListener('change',()=>{voiceKey.value='';renderVoice();});
+voiceForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  const provider=voiceProvider.value,apiKey=provider==='gemini'?voiceKey.value.trim():'';
+  voiceKey.value='';
+  run({action:'voice',provider,apiKey},data=>{showVoice(data);notice('音声AIを切り替えました。');},'音声AIを切り替え中…')
+    .then(()=>{voiceProvider.value=voiceMode;renderVoice();});
 });

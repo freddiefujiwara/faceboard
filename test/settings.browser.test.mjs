@@ -290,3 +290,42 @@ test('real browser: minimal layout keeps daily controls visible, hides optional 
   }
   assert.deepEqual((await readFile(log,'utf8')).trim().split('\n'),['status','status','updates','status','updates']);
 });
+
+test('real browser: provider choice, masked key, switch back without re-entering',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'faceboard-voice-browser-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const helper=join(dir,'settings'),state=join(dir,'voice.json');
+  await writeFile(helper,`#!/usr/bin/env node
+  import fs from 'node:fs';
+  let raw='';for await(const c of process.stdin)raw+=c;
+  const x=JSON.parse(raw),file=${JSON.stringify(state)};
+  let current=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{provider:'muse',keyConfigured:false};
+  if(x.action==='voice'){
+    if(x.provider==='gemini'&&!x.apiKey&&!current.keyConfigured){console.log('{"ok":false}');process.exit(0);}
+    current={provider:x.provider,keyConfigured:current.keyConfigured||x.apiKey==='fixture-key'};
+    fs.writeFileSync(file,JSON.stringify(current),{mode:0o600});
+  }
+  console.log(JSON.stringify({ok:true,capabilities:{voice:true,wifi:false,kiosk:false,restart:false},voice:current}));`,{mode:0o700});
+  const app=createFaceboard({settingsCommand:helper});
+  app.server.listen(0,'127.0.0.1');await once(app.server,'listening');t.after(()=>app.close());
+  const base='http://127.0.0.1:'+app.server.address().port;
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1200,height:800}});
+  const external=[],payloads=[];page.on('response',async r=>{if(r.url()===base+'/settings')payloads.push(await r.text());});
+  await page.route('**/*',route=>{if(route.request().url().startsWith(base))return route.continue();external.push(route.request().url());return route.abort();});
+  await page.goto(base);await page.getByRole('button',{name:'設定',exact:true}).click();
+  const provider=page.locator('#voice-provider');await provider.waitFor({timeout:8000});
+  assert.equal(await provider.inputValue(),'muse');assert.equal(await page.locator('#voice-key-row').isVisible(),false);
+  await provider.selectOption('gemini');const key=page.locator('#voice-key');
+  assert.equal(await key.getAttribute('type'),'password');assert.equal(await key.inputValue(),'');
+  await key.fill('fixture-key');await page.locator('#voice-save').click();
+  await page.getByText('音声AIを切り替えました。').waitFor();assert.equal(await key.inputValue(),'');
+  assert.match(await key.getAttribute('placeholder'),/保存済み/);
+  if(process.env.VOICE_SETTINGS_SCREENSHOT)await page.screenshot({path:process.env.VOICE_SETTINGS_SCREENSHOT});
+  await provider.selectOption('muse');await page.locator('#voice-save').click();await page.waitForFunction(()=>document.querySelector('#voice-save').disabled===false);
+  assert.equal(await key.isVisible(),false);
+  await provider.selectOption('gemini');assert.equal(await key.inputValue(),'');
+  await page.locator('#voice-save').click();await page.waitForFunction(()=>document.querySelector('#voice-save').disabled===false);
+  assert.equal(await provider.inputValue(),'gemini');
+  assert.deepEqual(JSON.parse(await readFile(state,'utf8')),{provider:'gemini',keyConfigured:true});
+  assert.ok(payloads.every(x=>!x.includes('fixture-key')));assert.equal(external.length,0);
+});
