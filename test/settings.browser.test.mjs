@@ -148,6 +148,12 @@ test('real browser: return home toggle resets the board only after voice control
   const toggle=page.getByRole('switch',{name:/通話終了時にホームへ戻る/});
   const settings=async()=>{await page.getByRole('button',{name:'設定',exact:true}).click();await toggle.waitFor();await page.waitForFunction(()=>!document.querySelector('#return-home-toggle').disabled);};
   await settings();assert.equal(await toggle.isChecked(),false);
+  const carry=page.getByRole('switch',{name:/会話を引き継ぐ/});
+  assert.equal(await carry.isChecked(),true);
+  await carry.uncheck();await page.getByText('次の通話からの引き継ぎ設定を保存しました。').waitFor();
+  assert.equal((await(await fetch(base+'/conversation-memory',{headers:{'X-Faceboard':'1'}})).json()).enabled,false);
+  await carry.check();await page.getByText('次の通話からの引き継ぎ設定を保存しました。').waitFor();
+  assert.equal((await(await fetch(base+'/conversation-memory',{headers:{'X-Faceboard':'1'}})).json()).enabled,true);
   const style=locator=>locator.evaluate(el=>{const s=getComputedStyle(el),knob=getComputedStyle(el,'::after');return [s.appearance,s.width,s.height,s.borderRadius,knob.width,knob.height,s.backgroundColor,knob.left];});
   const kiosk=page.getByRole('switch',{name:/キオスクモード/});
   assert.deepEqual(await style(toggle),await style(kiosk));

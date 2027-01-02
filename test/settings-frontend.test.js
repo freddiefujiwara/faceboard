@@ -14,7 +14,7 @@ class Element{
   close(){this.open=false;this.fire('close');}
 }
 test('settings view exercises all actions, failures, cancellation and stale responses',async t=>{
-  const ids=['voice-card','voice-form','voice-provider','voice-key','voice-key-row','voice-hint','voice-save','levels-card','volume-row','volume-level','volume-value','brightness-row','brightness-level','brightness-value','settings-panel','settings-open','settings-close','settings-status','wifi-status','wifi-change','wifi-options','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','return-home-toggle','theme-toggle','updates-check','updates-apply','updates-groups','updates-details','updates-meta','updates-user','updates-admin','updates-summary','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
+  const ids=['voice-card','voice-form','voice-provider','voice-key','voice-key-row','voice-hint','voice-save','levels-card','volume-row','volume-level','volume-value','brightness-row','brightness-level','brightness-value','settings-panel','settings-open','settings-close','settings-status','wifi-status','wifi-change','wifi-options','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','return-home-toggle','conversation-memory-toggle','theme-toggle','updates-check','updates-apply','updates-groups','updates-details','updates-meta','updates-user','updates-admin','updates-summary','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
   const els=Object.fromEntries(ids.map(id=>[id,new Element()]));
   const get=id=>els[id];
   const yes={wifi:true,kiosk:true,restart:true,keyboard:true,updates:true,volume:true,brightness:true,voice:true},no={wifi:false,kiosk:false,restart:false};
@@ -125,6 +125,9 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   get('keyboard-layout').value='none';handler=()=>({ok:false});get('keyboard-layout').fire('change');await flush();assert.equal(get('keyboard-layout').value,'simple');
   get('return-home-toggle').checked=true;handler=input=>{assert.deepEqual(input,{action:'returnHome',enabled:true});return success({ok:true,returnHome:true});};get('return-home-toggle').fire('change');await flush();assert.equal(get('return-home-toggle').checked,true);
   handler=()=>({ok:false});get('return-home-toggle').checked=false;get('return-home-toggle').fire('change');await flush();assert.equal(get('return-home-toggle').checked,true);
+  assert.equal(get('conversation-memory-toggle').checked,true);
+  get('conversation-memory-toggle').checked=false;handler=input=>{assert.deepEqual(input,{action:'conversationMemory',enabled:false});return success({ok:true,conversationMemory:false});};get('conversation-memory-toggle').fire('change');await flush();assert.equal(get('conversation-memory-toggle').checked,false);
+  get('conversation-memory-toggle').checked=true;handler=()=>({ok:false});get('conversation-memory-toggle').fire('change');await flush();assert.equal(get('conversation-memory-toggle').checked,false);
   assert.equal(get('theme-toggle').checked,false);assert.equal(document.documentElement.dataset.theme,'light');
   get('theme-toggle').checked=true;handler=input=>{assert.deepEqual(input,{action:'theme',theme:'dark'});return success({ok:true,theme:'dark'});};get('theme-toggle').fire('change');await flush();
   assert.equal(get('theme-toggle').checked,true);assert.equal(document.documentElement.dataset.theme,'dark');
