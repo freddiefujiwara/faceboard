@@ -41,7 +41,7 @@ export function settingsInput(value) {
     return {action:value.action,layout:value.layout};
   }
   if(value.action==='applyUpdates'){
-    const names=new Set(['faceboard','faceboard-ui','faceboard-muse','faceboard-setup','board-json','board-json-ui','Node.js','mise','Python']);
+    const names=new Set(['faceboard','faceboard-ui','faceboard-muse','faceboard-gemini','faceboard-setup','board-json','board-json-ui','Node.js','mise','Python']);
     const versions=value.versions;
     if(!versions||typeof versions!=='object'||Array.isArray(versions)||!Object.keys(versions).length||
        Object.entries(versions).some(([name,v])=>!names.has(name)||typeof v!=='string'||!/^\d+\.\d+\.\d+$/.test(v)||v.length>30))throw error(400,'Invalid update plan');

@@ -26,6 +26,7 @@ test('settings input validates and allowlists every field',()=>{
   assert.deepEqual(settingsInput({action:'updates',command:'sudo apt'}),{action:'updates'});
   assert.deepEqual(settingsInput({action:'updateStatus'}),{action:'updateStatus'});
   assert.deepEqual(settingsInput({action:'applyUpdates',versions:{faceboard:'1.0.11'},command:'sudo apt'}),{action:'applyUpdates',versions:{faceboard:'1.0.11'}});
+  assert.deepEqual(settingsInput({action:'applyUpdates',versions:{'faceboard-gemini':'0.1.4'}}),{action:'applyUpdates',versions:{'faceboard-gemini':'0.1.4'}});
   for(const versions of [null, [], {}, {foo:'1.2.3'}, {faceboard:1}, {faceboard:'x'}, {faceboard:'1'.repeat(31)+'.0.0'}])assert.throws(()=>settingsInput({action:'applyUpdates',versions}),/Invalid update plan/);
 });
 async function fixture(t,source){

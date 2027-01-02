@@ -139,7 +139,7 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   assert.equal(get('theme-toggle').checked,false);assert.match(get('settings-status').textContent,/OSテーマを変更しました/);
   assert.equal(themeEvents,6);
   assert.equal(get('updates-check').disabled,false);
-  handler=input=>{assert.deepEqual(input,{action:'updates'});return success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[{name:'Node.js',source:'mise',current:'24.0.0',candidate:'24.1.0'},{name:'Python',source:'mise',current:'3.14.11',candidate:'3.14.11'}],admin:[{name:'OS',source:'OS',current:null,candidate:null}],aptCount:null}});};
+  handler=input=>{assert.deepEqual(input,{action:'updates'});return success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[{name:'Node.js',source:'mise',current:'24.0.0',candidate:'24.1.0'},{name:'Python',source:'mise',current:'3.14.11',candidate:'3.14.11'},{name:'voice-adapter',current:'0.1.3',candidate:'0.1.4',blockedReason:'別の音声AIに切り替えて更新してください'},{name:'empty-reason',current:'1.0.0',candidate:'1.0.0',blockedReason:''}],admin:[{name:'OS',source:'OS',current:null,candidate:null}],aptCount:null}});};
   get('updates-check').fire('click');await flush();
   assert.equal(get('updates-apply').hidden,true);
   assert.equal(get('updates-user').children[0].children[0].textContent,'Node.js');
@@ -147,6 +147,8 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   assert.equal(get('updates-admin').children[0].children[1].children[0].textContent,'未確認');
   assert.equal(get('updates-user').children[1].children[1].textContent,'3.14.11 · ');
   assert.equal(get('updates-user').children[1].children[1].children[0].textContent,'更新なし');
+  assert.equal(get('updates-user').children[2].children[2].textContent,'別の音声AIに切り替えて更新してください');
+  assert.equal(get('updates-user').children[3].children.length,2);
   assert.match(get('updates-summary').textContent,/未確認あり/);assert.match(get('updates-summary').textContent,/手動確認あり/);assert.match(get('updates-meta').textContent,/APT 未確認/);assert.equal(get('updates-details').open,false);assert.equal(get('updates-details').hidden,false);
   handler=()=>success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[],admin:[],aptCount:0}});get('updates-check').fire('click');await flush();assert.equal(get('updates-summary').textContent,'更新なし');
   handler=()=>success({updates:{checkedAt:'2026-12-30T06:00:00Z',user:[],admin:[],aptCount:2}});get('updates-check').fire('click');await flush();assert.match(get('updates-summary').textContent,/APT 2件/);

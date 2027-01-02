@@ -67,6 +67,7 @@ html[data-kiosk=true],html[data-kiosk=true] *{cursor:none!important}
 .version-row strong,.version-row span{overflow-wrap:anywhere;min-width:0}
 .version-row span{font-size:14px;text-align:right;line-height:1.4}
 .version-row [data-candidate]{color:#526d7d;font-weight:600}
+.version-row [data-blocked-reason]{grid-column:1/-1;font-size:12px;color:#526d7d;overflow-wrap:anywhere;}
 @media(max-width:750px){.updates-groups{grid-template-columns:1fr;gap:14px}}
 
 .settings-levels{display:grid;gap:4px}
@@ -144,6 +145,7 @@ html[data-theme=dark] #settings-status[data-error=true],html[data-theme=dark] #w
 html[data-theme=dark] #settings-panel :focus-visible{outline-color:#F2F4F5}
 html[data-theme=dark] #keyboard-layout{color:#F2F4F5;background:#23282E;border-color:#59636B}
 html[data-theme=dark] .version-row [data-candidate]{color:#F2F4F5}
+html[data-theme=dark] .version-row [data-blocked-reason]{color:#CBD5DA}
 html[data-theme=dark] #updates-details summary{color:#C9D1D6}
 html[data-theme=dark] .level-row input{accent-color:#F2F4F5}
 
