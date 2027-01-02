@@ -33,8 +33,10 @@
     <section class="settings-card" id="voice-card" aria-labelledby="voice-title" hidden>
       <h2 id="voice-title" class="group-title">音声AI</h2>
       <form id="voice-form">
-        <label class="settings-row" for="voice-provider"><strong>接続先</strong><select id="voice-provider" disabled><option value="muse">Muse</option><option value="gemini">Gemini Live</option></select></label>
+        <label class="settings-row" for="voice-provider"><strong>接続先</strong><select id="voice-provider" disabled><option value="muse">Muse</option><option value="gemini">Gemini Live</option><option value="custom">Custom</option></select></label>
         <label class="settings-row" id="voice-key-row" for="voice-key" hidden><strong>APIキー</strong><input id="voice-key" type="password" autocomplete="off" spellcheck="false" maxlength="256" placeholder="APIキーを貼り付け"></label>
+        <label class="settings-row" id="control-url-row" for="control-url" hidden><strong>制御サーバー</strong><input id="control-url" type="url" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="wss://example.com/faceboard"></label>
+        <label class="settings-row" id="control-token-row" for="control-token" hidden><strong>トークン</strong><input id="control-token" type="password" autocomplete="off" spellcheck="false" maxlength="512" placeholder="トークンを貼り付け"></label>
         <div class="settings-actions"><small id="voice-hint" class="settings-note" role="status"></small><button id="voice-save" type="submit" class="primary-action" disabled>保存</button></div>
       </form>
     </section>

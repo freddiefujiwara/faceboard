@@ -1,5 +1,7 @@
 import http from 'node:http';
 import {createSettings,readKioskMode} from './settings.js';
+import {createBrowser} from './browser.js';
+import {createControlClient,controlInput} from './control.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -41,11 +43,15 @@ function load(stateFile) {
   return normalizeScreen(JSON.parse(fs.readFileSync(stateFile, 'utf8')));
 }
 function readPreferences(filename) {
-  if (!filename) return {returnHome:false,theme:'light',conversationMemory:true};
+  const fallback={returnHome:false,theme:'light',conversationMemory:true,controlSelected:false,controlUrl:'',controlToken:''};
+  if (!filename) return fallback;
   try {
-    const value=JSON.parse(fs.readFileSync(filename,'utf8'));
-    return {returnHome:value?.returnHome===true,theme:value?.theme==='dark'?'dark':'light',conversationMemory:value?.conversationMemory!==false};
-  } catch { return {returnHome:false,theme:'light',conversationMemory:true}; }
+    const value=JSON.parse(fs.readFileSync(filename,'utf8'))??{};
+    let control={url:'',token:''};
+    try { control=controlInput({url:value.controlUrl??'',token:value.controlToken??''}); } catch { /* unregistered */ }
+    return {returnHome:value.returnHome===true,theme:value.theme==='dark'?'dark':'light',conversationMemory:value.conversationMemory!==false,
+      controlSelected:value.controlSelected===true&&!!control.url,controlUrl:control.url,controlToken:control.token};
+  } catch { return fallback; }
 }
 function save(stateFile, screen) {
   if (!stateFile) return;
@@ -56,14 +62,14 @@ function save(stateFile, screen) {
     fs.renameSync(tmp, stateFile);
   } finally { fs.rmSync(tmp, {force:true}); }
 }
-export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsCommand=null, displayModeFile=null, kiosk=false}={}) {
+export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsCommand=null, displayModeFile=null, kiosk=false, browserProfileDirs=[], browserCdpUrl=null, browserLogFile=null, browser=null, browserConnect=null, controlConnect=null, confirmTimeoutMs=60000}={}) {
   const settings=createSettings(settingsCommand);
   readKioskMode(displayModeFile,kiosk);
   // Keep this preference separate from the displayed board. A missing or
   // invalid settings file retains the previous (keep content) behavior.
   const preferenceFile=stateFile ? stateFile+'.preferences.json' : null;
-  let {returnHome,theme,conversationMemory}=readPreferences(preferenceFile);
-  const savePreferences=()=>save(preferenceFile,{returnHome,theme,conversationMemory});
+  let {returnHome,theme,conversationMemory,controlSelected,controlUrl,controlToken}=readPreferences(preferenceFile);
+  const savePreferences=()=>save(preferenceFile,{returnHome,theme,conversationMemory,controlSelected,controlUrl,controlToken});
   // The OS theme is the source of truth when the device adapter reports
   // one; the saved preference is only a first-paint cache and the fallback
   // for standalone displays without an adapter.
@@ -79,6 +85,7 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
   let screen = load(stateFile);
   let revision = randomUUID();
   let pressed = null;
+  let confirmWaiter = null;
   let delivered = false;
   let interactionOpen = screen.buttons.length > 0;
   const streams = new Set();
@@ -150,6 +157,38 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
     }, timeout * 1000);
     res.on('close', () => {clearTimeout(timer); waiters.delete(waiter);});
   }
+  // Browser control: intent arrives here, CDP stays inside createBrowser.
+  // Risky actions (submit/purchase/delete/upload) wait for a Yes/No press
+  // on this screen; the previous screen is restored afterwards.
+  let controlClient = null;
+  const browserControl = browser ?? createBrowser({
+    profileDirs: browserProfileDirs, cdpUrl: browserCdpUrl, ...(browserConnect?{connect:browserConnect}:{}),
+    publish: event => { publish('browser', event); controlClient?.event(event); },
+    log: entry => {
+      if (!browserLogFile) return;
+      fs.mkdirSync(path.dirname(browserLogFile), {recursive:true, mode:0o700});
+      fs.appendFileSync(browserLogFile, JSON.stringify(entry) + '\n', {mode:0o600});
+    },
+    confirm: ({actor, label}) => new Promise(resolve => {
+      const previous = screen;
+      const finish = answer => { confirmWaiter = null; clearTimeout(timer); replace(previous); resolve(answer); };
+      const timer = setTimeout(() => finish(false), confirmTimeoutMs);
+      timer.unref?.();
+      confirmWaiter = finish;
+      replace(normalizeScreen({faceboard:1, id:'browser-confirm', layout:'face',
+        caption: actor + 'が「' + label + '」を実行しようとしています。よろしいですか？',
+        buttons:[{id:'yes', label:'はい'}, {id:'no', label:'いいえ'}]}));
+    }),
+    showScreenshot: async (dataUrl, page) => {
+      replace(normalizeScreen({faceboard:1, layout:'content', caption: page.title || page.url,
+        board:{schema:1, demo:true, objects:[{id:'shot', type:'image', x:0, y:0, w:1200, h:675, src:dataUrl}]}}));
+    },
+  });
+  controlClient = createControlClient({browser: browserControl, ...(controlConnect?{connect:controlConnect}:{}),
+    publish: event => publish('browser', event),
+    log: entry => { if (!browserLogFile) return; fs.mkdirSync(path.dirname(browserLogFile), {recursive:true, mode:0o700}); fs.appendFileSync(browserLogFile, JSON.stringify(entry) + '\n', {mode:0o600}); }});
+  if (controlSelected) controlClient.configure({url:controlUrl, token:controlToken});
+  const controlStatus = () => ({selected:controlSelected, ...controlClient.status()});
   const server = http.createServer(async (req,res) => {
     try {
       const port = server.address()?.port;
@@ -197,6 +236,17 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
           return addWaiter(res,timeout);
         }
       }
+      if (req.method === 'GET' && route === '/browser/status') {
+        if (req.headers['x-faceboard'] !== '1') throw httpError(403,'Missing faceboard header');
+        return json(res,200,browserControl.status());
+      }
+      if (req.method === 'POST' && route === '/browser') {
+        if (req.headers['x-faceboard'] !== '1') throw httpError(403,'Missing faceboard header');
+        if (Number(req.headers['content-length']) > 65536) throw httpError(413,'Request too large');
+        const input = await body(req, 65536);
+        const result = await browserControl.run(input);
+        return json(res, result.accepted ? 202 : 200, result);
+      }
       if(req.method==='POST'&&route==='/settings'){
         if(req.headers['x-faceboard']!=='1')throw httpError(403,'Missing faceboard header');
         if(Number(req.headers['content-length'])>4096)throw httpError(413,'Request too large');
@@ -204,9 +254,17 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
         if(input?.action==='conversationMemory'){
           if(typeof input.enabled!=='boolean')throw httpError(400,'Invalid conversation memory setting');
           // Do not change runtime state if preference persistence failed.
-          save(preferenceFile,{returnHome,theme,conversationMemory:input.enabled});
+          save(preferenceFile,{returnHome,theme,conversationMemory:input.enabled,controlSelected,controlUrl,controlToken});
           conversationMemory=input.enabled;
           return json(res,200,{ok:true,conversationMemory});
+        }
+        if(input?.action==='control'){
+          const token=input.token===''&&input.url===controlUrl?controlToken:input.token;
+          const control=controlInput({url:input.url,token});
+          controlSelected=true;controlUrl=control.url;controlToken=control.token;
+          savePreferences();
+          controlClient.configure(control);
+          return json(res,200,{ok:true,capabilities:{voice:true},voice:{provider:'custom',keyConfigured:!!controlToken},control:controlStatus(),returnHome,theme,conversationMemory});
         }
         if(startupSync)await startupSync;
         if(input?.action==='returnHome'){
@@ -226,7 +284,11 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
         }
         const result=await settings(input);
         syncOsTheme(result);
-        return json(res,200,{...result,returnHome,theme,conversationMemory});
+        if(input.action==='voice'&&controlSelected){
+          controlSelected=false;savePreferences();controlClient.configure(null);
+        }
+        const voice=controlSelected?{provider:'custom',keyConfigured:!!controlToken}:result.voice;
+        return json(res,200,{...result,capabilities:{...result.capabilities,voice:true},voice,control:controlStatus(),returnHome,theme,conversationMemory});
       }
       if (req.method === 'POST' && ['/screen','/status','/press','/overlay','/overlay/press','/notice'].includes(route)) {
         if (req.headers['x-faceboard'] !== '1') throw httpError(403,'Missing faceboard header');
@@ -256,7 +318,8 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
         if (pressed) throw httpError(409,'A button has already been pressed');
         interactionOpen=false;
         pressed={screenId:screen.id,buttonId:input.buttonId};
-        if (waiters.size) {
+        if (confirmWaiter) { delivered=true; confirmWaiter(input.buttonId==='yes'); }
+        else if (waiters.size) {
           delivered=true;
           const [first,...rest]=[...waiters]; first.finish(pressed);
           for (const waiter of rest) waiter.finish({reason:'already_delivered'});
@@ -274,7 +337,7 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
   let closing;
   return {server, close() {
     if (closing) return closing;
-    clearInterval(heartbeat); finishWaiters('server_closed');
+    clearInterval(heartbeat); finishWaiters('server_closed'); browserControl.close(); controlClient.close();
     for(const waiter of [...overlayWaiters]) waiter.finish({reason:'server_closed'});
     for (const res of streams) res.end();
     closing = new Promise(resolve => server.close(resolve));

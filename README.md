@@ -224,3 +224,50 @@ uses the existing local HTTP and overlay API. It is not part of the
 Faceboard server or its runtime dependencies. On a supported Linux
 device, Faceboard Setup provides the provider selection and private
 key storage for Muse and Gemini Live.
+
+### Browser control and custom control servers
+
+Assistants send browser intent to the local server; only the server talks
+to Chromium over one persistent CDP connection:
+
+```sh
+curl -X POST http://127.0.0.1:2525/browser \
+  -H 'X-Faceboard: 1' -H 'Content-Type: application/json' \
+  -d '{"action":"snapshot","actor":"gemini"}'
+```
+
+Actions are `open`, `tabs`, `switch`, `home`, `snapshot`, `click`, `fill`,
+`scroll`, `upload` and `screenshot`. Elements are addressed by the stable
+numbers from a snapshot; later snapshots return only added, changed and
+removed elements. Add `"async":true` to get an immediate acceptance and
+the result as a `browser` event on `GET /events`; page changes also arrive
+there as snapshot diffs, without polling. Operations from different actors
+(`gemini`, `claude`, `custom`, …) are serialized and logged with the actor
+name to the browser log beside the state file.
+
+Safety rules live in the server: submit/purchase/delete clicks and uploads
+wait for the on-screen Yes/No confirmation, password and payment fields
+are never filled, CAPTCHA pages are handed back to the user, uploads are
+limited to the Downloads/Pictures/Documents folders, and the faceboard tab
+itself cannot be operated. URL query strings are never returned or logged.
+
+The Chromium profile must be launched with `--remote-debugging-port=0`;
+pass each profile directory with `--browser-profile-dir` so the server can
+discover the random loopback DevTools endpoint from `DevToolsActivePort`.
+No fixed debugging port is exposed, and 2525 stays loopback-only.
+
+In Settings, the connection choice includes **Custom** next to Muse and
+Gemini Live. Register a control server (`wss://…`) and a token there and
+faceboard dials out to it, so a remote agent can drive the browser without
+any inbound port. The wire protocol is JSON messages:
+
+- faceboard → server: `{"type":"auth","token":"…"}` then
+  `{"type":"hello","capabilities":[…],"browser":{…}}`
+- server → faceboard: `{"type":"browser","id":"…","request":{"action":"snapshot"}}`
+- faceboard → server: `{"type":"result","id":"…","ok":true,"result":{…}}`
+  and realtime `{"type":"event","event":{…}}` for snapshot diffs,
+  navigation and tab changes.
+
+The token is stored only in the local preferences file (mode 0600) and is
+never returned by the settings API. Switching back to Muse or Gemini Live
+disconnects the custom server; the registration is kept for next time.
