@@ -14,7 +14,7 @@ class Element{
   close(){this.open=false;this.fire('close');}
 }
 test('settings view exercises all actions, failures, cancellation and stale responses',async t=>{
-  const ids=['voice-card','voice-form','voice-provider','voice-key','voice-key-row','voice-hint','voice-save','levels-card','volume-row','volume-level','volume-value','brightness-row','brightness-level','brightness-value','settings-panel','settings-open','settings-close','settings-status','wifi-status','wifi-change','wifi-options','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','return-home-toggle','conversation-memory-toggle','theme-toggle','updates-check','updates-apply','updates-groups','updates-details','updates-meta','updates-user','updates-admin','updates-summary','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
+  const ids=['voice-card','voice-form','voice-provider','voice-key','voice-key-row','voice-hint','voice-save','control-url','control-url-row','control-token','control-token-row','levels-card','volume-row','volume-level','volume-value','brightness-row','brightness-level','brightness-value','settings-panel','settings-open','settings-close','settings-status','wifi-status','wifi-change','wifi-options','wifi-refresh','wifi-list','wifi-form','wifi-password','wifi-current','wifi-selected','wifi-connect','kiosk-toggle','return-home-toggle','conversation-memory-toggle','theme-toggle','updates-check','updates-apply','updates-groups','updates-details','updates-meta','updates-user','updates-admin','updates-summary','kiosk-hint','keyboard-card','keyboard-layout','restart-app','restart-confirm','wifi-cancel','restart-cancel','restart-confirm-button'];
   const els=Object.fromEntries(ids.map(id=>[id,new Element()]));
   const get=id=>els[id];
   const yes={wifi:true,kiosk:true,restart:true,keyboard:true,updates:true,volume:true,brightness:true,voice:true},no={wifi:false,kiosk:false,restart:false};
@@ -65,6 +65,17 @@ test('settings view exercises all actions, failures, cancellation and stale resp
   handler=input=>{assert.deepEqual(input,{action:'voice',provider:'muse',apiKey:''});return success(result(yes,{voice:{provider:'muse',keyConfigured:true}}));};
   get('voice-provider').value='muse';get('voice-provider').fire('change');get('voice-form').fire('submit');await flush();
   assert.equal(get('voice-provider').value,'muse');
+  get('voice-provider').value='custom';get('voice-provider').fire('change');
+  assert.equal(get('control-url-row').hidden,false);
+  assert.equal(get('voice-key-row').hidden,true);
+  get('control-url').value=' wss://example.com/faceboard ';
+  get('control-token').value=' tok ';
+  handler=input=>{assert.deepEqual(input,{action:'control',url:'wss://example.com/faceboard',token:'tok'});
+    return success(result(yes,{voice:{provider:'custom',keyConfigured:true},control:{url:'wss://example.com/faceboard',connected:true}}));};
+  get('voice-form').fire('submit');await flush();
+  assert.equal(get('voice-provider').value,'custom');
+  assert.equal(get('control-token').value,'');
+  assert.match(get('voice-hint').textContent,/接続中/);
   handler=input=>success(input.action==='status'?result(yes,{network:'Connected'}):result());
   get('settings-status').textContent='';
 

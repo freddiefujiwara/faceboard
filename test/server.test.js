@@ -432,7 +432,7 @@ test('return home is opt-in and follows a completed voice call, not ordinary idl
   assert.deepEqual(idle.screen.buttons,[]);assert.equal(idle.screen.face.state,'idle');
   assert.deepEqual((await(await get('/overlay')).json()).buttons,[other,mic]);
   assert.equal(JSON.parse(await readFile(stateFile,'utf8')).board,null);
-  assert.deepEqual(JSON.parse(await readFile(stateFile+'.preferences.json','utf8')),{returnHome:true,theme:'dark',conversationMemory:true});
+  assert.deepEqual(JSON.parse(await readFile(stateFile+'.preferences.json','utf8')),{returnHome:true,theme:'dark',conversationMemory:true,controlSelected:false,controlUrl:'',controlToken:''});
   await first.app.close();
   const second=await setup(t,stateFile);
   assert.equal((await(await second.post('/settings',{action:'status'})).json()).returnHome,true);
@@ -475,7 +475,7 @@ else console.log(JSON.stringify({ok:true,capabilities:{osTheme:true},osTheme:pro
   // Startup sync: the OS is dark even though no display preference was saved.
   for(let i=0;i<50&&!/data-theme="dark"/.test(await (await get('/')).text());i++)await new Promise(r=>setTimeout(r,20));
   assert.match(await (await get('/')).text(),/data-theme="dark"/,'display follows the OS theme at startup');
-  assert.deepEqual(JSON.parse(await readFile(stateFile+'.preferences.json','utf8')),{returnHome:false,theme:'dark',conversationMemory:true});
+  assert.deepEqual(JSON.parse(await readFile(stateFile+'.preferences.json','utf8')),{returnHome:false,theme:'dark',conversationMemory:true,controlSelected:false,controlUrl:'',controlToken:''});
   // Status sync: an OS change made elsewhere is adopted on the next status read.
   process.env.FAKE_OS_THEME='light';
   const status=await (await post({action:'status'})).json();
