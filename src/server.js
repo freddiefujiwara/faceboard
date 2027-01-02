@@ -41,11 +41,11 @@ function load(stateFile) {
   return normalizeScreen(JSON.parse(fs.readFileSync(stateFile, 'utf8')));
 }
 function readPreferences(filename) {
-  if (!filename) return {returnHome:false,theme:'light'};
+  if (!filename) return {returnHome:false,theme:'light',conversationMemory:true};
   try {
     const value=JSON.parse(fs.readFileSync(filename,'utf8'));
-    return {returnHome:value?.returnHome===true,theme:value?.theme==='dark'?'dark':'light'};
-  } catch { return {returnHome:false,theme:'light'}; }
+    return {returnHome:value?.returnHome===true,theme:value?.theme==='dark'?'dark':'light',conversationMemory:value?.conversationMemory!==false};
+  } catch { return {returnHome:false,theme:'light',conversationMemory:true}; }
 }
 function save(stateFile, screen) {
   if (!stateFile) return;
@@ -62,8 +62,8 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
   // Keep this preference separate from the displayed board. A missing or
   // invalid settings file retains the previous (keep content) behavior.
   const preferenceFile=stateFile ? stateFile+'.preferences.json' : null;
-  let {returnHome,theme}=readPreferences(preferenceFile);
-  const savePreferences=()=>save(preferenceFile,{returnHome,theme});
+  let {returnHome,theme,conversationMemory}=readPreferences(preferenceFile);
+  const savePreferences=()=>save(preferenceFile,{returnHome,theme,conversationMemory});
   // The OS theme is the source of truth when the device adapter reports
   // one; the saved preference is only a first-paint cache and the fallback
   // for standalone displays without an adapter.
@@ -170,6 +170,10 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
           }
           res.writeHead(200,{...headers,'Content-Type':type}); return res.end(bytes);
         }
+        if(route==='/conversation-memory'){
+          if(req.headers['x-faceboard']!=='1')throw httpError(403,'Missing faceboard header');
+          return json(res,200,{enabled:conversationMemory});
+        }
         if (route === '/health') return json(res,200,{ok:true});
         if (route === '/state') return json(res,200,snapshot());
         if (route === '/overlay') return json(res,200,overlay);
@@ -197,6 +201,13 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
         if(req.headers['x-faceboard']!=='1')throw httpError(403,'Missing faceboard header');
         if(Number(req.headers['content-length'])>4096)throw httpError(413,'Request too large');
         const input=await body(req,4096);
+        if(input?.action==='conversationMemory'){
+          if(typeof input.enabled!=='boolean')throw httpError(400,'Invalid conversation memory setting');
+          // Do not change runtime state if preference persistence failed.
+          save(preferenceFile,{returnHome,theme,conversationMemory:input.enabled});
+          conversationMemory=input.enabled;
+          return json(res,200,{ok:true,conversationMemory});
+        }
         if(startupSync)await startupSync;
         if(input?.action==='returnHome'){
           if(typeof input.enabled!=='boolean')throw httpError(400,'Invalid return home setting');
@@ -215,7 +226,7 @@ export function createFaceboard({stateFile=null, heartbeatMs=15000, settingsComm
         }
         const result=await settings(input);
         syncOsTheme(result);
-        return json(res,200,{...result,returnHome,theme});
+        return json(res,200,{...result,returnHome,theme,conversationMemory});
       }
       if (req.method === 'POST' && ['/screen','/status','/press','/overlay','/overlay/press','/notice'].includes(route)) {
         if (req.headers['x-faceboard'] !== '1') throw httpError(403,'Missing faceboard header');

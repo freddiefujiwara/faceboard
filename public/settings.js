@@ -16,6 +16,7 @@ const selectedLabel=element('wifi-selected');
 const connect=element('wifi-connect');
 const kiosk=element('kiosk-toggle');
 const returnHome=element('return-home-toggle');
+const conversationMemory=element('conversation-memory-toggle');
 const themeToggle=element('theme-toggle');
 const hint=element('kiosk-hint');
 const keyboardCard=element('keyboard-card');
@@ -55,7 +56,7 @@ function renderLevel(key,value){
   level.output.textContent=level.value===null?'':level.value+'%';
   levelsCard.hidden=Object.values(levels).every(item=>item.row.hidden);
 }
-let pollTimer=null,updatePlan={},updateRunning=false,capabilities={},selected=null,busy=false,kioskMode=false,keyboardMode="simple",returnHomeMode=false,themeMode='light',settingsReady=false,epoch=0;
+let pollTimer=null,updatePlan={},updateRunning=false,capabilities={},selected=null,busy=false,kioskMode=false,keyboardMode="simple",returnHomeMode=false,conversationMemoryMode=true,themeMode='light',settingsReady=false,epoch=0;
 
 const request=async input=>{
   const response=await fetch('/settings',{method:'POST',headers:{'Content-Type':'application/json','X-Faceboard':'1'},body:JSON.stringify(input)});
@@ -81,6 +82,7 @@ function setDisabled(){
   wifiChange.disabled=busy||!capabilities.wifi;
   kiosk.disabled=busy||!capabilities.kiosk;
   returnHome.disabled=busy||!settingsReady;
+  conversationMemory.disabled=busy||!settingsReady;
   themeToggle.disabled=busy||!settingsReady;
   restart.disabled=busy||!capabilities.restart;
   updatesCheck.disabled=busy||updateRunning||!capabilities.updates;
@@ -166,6 +168,7 @@ function showState(data){
   if(!capabilities.updates){updatesNotice('未対応');clearUpdateDetails();}
   else if(!updatesUser.children.length&&!data.updateStatus)updatesNotice('未確認');
   settingsReady=true;returnHomeMode=data.returnHome===true;returnHome.checked=returnHomeMode;
+  conversationMemoryMode=data.conversationMemory!==false;conversationMemory.checked=conversationMemoryMode;
   const nextTheme=data.theme==='dark'?'dark':'light';const themeChanged=nextTheme!==themeMode;themeMode=nextTheme;themeToggle.checked=themeMode==='dark';document.documentElement.dataset.theme=themeMode;if(themeChanged)document.dispatchEvent(new Event('faceboard-theme'));
   current.textContent=capabilities.wifi?(data.network||'未接続'):'この端末では利用できません';
   kioskMode=data.kiosk===true;kiosk.checked=kioskMode;
@@ -224,6 +227,10 @@ kiosk.addEventListener('change',()=>{
 returnHome.addEventListener('change',()=>{
   const enabled=returnHome.checked;
   run({action:'returnHome',enabled},data=>{returnHomeMode=data.returnHome;notice('ホームの表示設定を保存しました。');},'設定を保存中…').then(()=>{returnHome.checked=returnHomeMode;});
+});
+conversationMemory.addEventListener('change',()=>{
+  const enabled=conversationMemory.checked;
+  run({action:'conversationMemory',enabled},data=>{conversationMemoryMode=data.conversationMemory;notice('次の通話からの引き継ぎ設定を保存しました。');},'設定を保存中…').then(()=>{conversationMemory.checked=conversationMemoryMode;});
 });
 themeToggle.addEventListener('change',()=>{
   const theme=themeToggle.checked?'dark':'light';

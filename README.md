@@ -163,6 +163,17 @@ reader. When the connection returns, the current caption is shown again.
 
 ### Local settings
 
+**会話を引き継ぐ（Gemini）** controls carryover for subsequent calls on a
+compatible Gemini adapter. It defaults on, but does not by itself enable
+the adapter's opt-in memory. Off pauses loading and adding recent call
+history without deleting previously retained, unexpired history.
+The preference persists beside other display preferences when using a state
+file. The same-origin adapter reads it from `GET /conversation-memory` with
+the `X-Faceboard: 1` header; the settings switch updates it using
+`POST /settings` with `{"action":"conversationMemory","enabled":false}`
+(or true). An in-progress call retains its current setting.
+
+
 The gear at the bottom left opens the same settings screen on each device.
 The screen works without Internet access as long as the local Faceboard
 server is running. Unsupported device actions are disabled.
